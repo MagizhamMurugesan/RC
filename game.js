@@ -34,8 +34,18 @@
 
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
+  const gameShell = document.querySelector(".game-shell");
   const startScreen = document.querySelector("#start-screen");
+  const mainMenuPanel = document.querySelector("#main-menu");
+  const instructionsPanel = document.querySelector("#instructions-screen");
+  const resultPanel = document.querySelector("#result-screen");
   const startButton = document.querySelector("#start-button");
+  const instructionsButton = document.querySelector("#instructions-button");
+  const instructionsStartButton = document.querySelector("#instructions-start-button");
+  const backToMenuButton = document.querySelector("#back-to-menu-button");
+  const mainMenuButton = document.querySelector("#main-menu-button");
+  const restartButton = document.querySelector("#restart-button");
+  const instructionsTitle = document.querySelector("#instructions-title");
   const screenTitle = document.querySelector("#screen-title");
   const screenCopy = document.querySelector("#screen-copy");
   const resultSummary = document.querySelector("#result-summary");
@@ -48,7 +58,7 @@
   const scoreCount = document.querySelector("#score-count");
   const levelCount = document.querySelector("#level-count");
   const timerCount = document.querySelector("#timer-count");
-  const soundToggle = document.querySelector("#sound-toggle");
+  const soundToggles = Array.from(document.querySelectorAll(".sound-toggle"));
 
   const levelDefinitions = [
     {
@@ -258,17 +268,21 @@
   let birdChirpTimer = null;
 
   function updateSoundToggle() {
-    soundToggle.textContent = audioEnabled ? "Sound: On" : "Sound: Off";
-    soundToggle.setAttribute("aria-pressed", String(audioEnabled));
-    soundToggle.setAttribute("aria-label", audioEnabled ? "Mute game audio" : "Enable game audio");
+    for (const soundToggle of soundToggles) {
+      soundToggle.textContent = audioEnabled ? "Sound: On" : "Sound: Off";
+      soundToggle.setAttribute("aria-pressed", String(audioEnabled));
+      soundToggle.setAttribute("aria-label", audioEnabled ? "Mute game audio" : "Enable game audio");
+    }
   }
 
   function markAudioUnavailable(error) {
     audioEnabled = false;
-    soundToggle.disabled = true;
-    soundToggle.textContent = "Audio unavailable";
-    soundToggle.setAttribute("aria-pressed", "false");
-    soundToggle.setAttribute("aria-label", "Game audio unavailable");
+    for (const soundToggle of soundToggles) {
+      soundToggle.disabled = true;
+      soundToggle.textContent = "Audio unavailable";
+      soundToggle.setAttribute("aria-pressed", "false");
+      soundToggle.setAttribute("aria-label", "Game audio unavailable");
+    }
     if (error) console.error("Rainforest Canopy audio could not be resumed.", error);
   }
 
@@ -410,6 +424,37 @@
     }
   }
 
+  function showScreenPanel(activePanel) {
+    for (const panel of [mainMenuPanel, instructionsPanel, resultPanel]) {
+      const isActive = panel === activePanel;
+      panel.classList.toggle("is-active", isActive);
+      panel.setAttribute("aria-hidden", String(!isActive));
+    }
+  }
+
+  function showInstructions() {
+    gameShell.dataset.ui = "instructions";
+    showScreenPanel(instructionsPanel);
+    instructionsTitle.focus();
+  }
+
+  function returnToMainMenu() {
+    if (state === "won") currentLevel = Math.max(currentLevel, unlockedLevel);
+    state = "ready";
+    resetGame();
+    gameToolbar.hidden = true;
+    gameShell.dataset.ui = "menu";
+    showScreenPanel(mainMenuPanel);
+    startScreen.hidden = false;
+    startButton.focus();
+  }
+
+  function returnFromInstructions() {
+    gameShell.dataset.ui = "menu";
+    showScreenPanel(mainMenuPanel);
+    startButton.focus();
+  }
+
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -481,7 +526,7 @@
     levelCount.textContent = String(currentLevel);
     resultSummary.hidden = true;
     continueButton.hidden = true;
-    startButton.hidden = false;
+    restartButton.hidden = true;
     updateTimerDisplay();
     keys.clear();
     justPressed.clear();
@@ -491,8 +536,8 @@
     startGameAudio();
     resetGame();
     state = "playing";
+    gameShell.dataset.ui = "playing";
     transitionCamera(0.972, 0.55);
-    startButton.textContent = currentLevel === 1 ? "Start Level 1" : "Play Level 2";
     startScreen.hidden = true;
     gameToolbar.hidden = false;
     canvas.focus();
@@ -504,8 +549,8 @@
     transitionCamera(0.965, 0.35);
     gameToolbar.hidden = true;
     resultSummary.hidden = false;
+    restartButton.hidden = false;
     continueButton.hidden = !won || currentLevel !== 1;
-    startButton.hidden = false;
     finalScore.textContent = String(score);
     finalSeeds.textContent = `${seedsCollected} / ${totalSeeds}`;
 
@@ -526,18 +571,20 @@
       screenCopy.textContent = currentLevel === 1
         ? "All required seeds collected and the final bough reached. Level 2 is unlocked!"
         : `${seedsCollected} seeds collected (${requiredSeeds} required) and the highest branch reached!`;
-      startButton.textContent = `Replay Level ${currentLevel}`;
+      restartButton.textContent = `Replay Level ${currentLevel}`;
     } else {
       const fellFromCanopy = lossReason === "fall";
       screenTitle.textContent = fellFromCanopy ? "Fell from the canopy!" : "Time's up!";
       screenCopy.textContent = fellFromCanopy
         ? `You fell out of the canopy before reaching a branch. You collected ${seedsCollected} of ${totalSeeds} seeds; ${requiredSeeds} are required.`
         : `Time ran out before the objective was complete. You collected ${seedsCollected} of ${totalSeeds} seeds; ${requiredSeeds} are required.`;
-      startButton.textContent = `Restart Level ${currentLevel}`;
+      restartButton.textContent = `Restart Level ${currentLevel}`;
     }
 
+    gameShell.dataset.ui = "result";
     startScreen.hidden = false;
-    if (continueButton.hidden) startButton.focus();
+    showScreenPanel(resultPanel);
+    if (continueButton.hidden) restartButton.focus();
     else continueButton.focus();
   }
 
@@ -1972,7 +2019,12 @@
   }
 
   window.addEventListener("keydown", (event) => {
-    if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code)) {
+    const gameControls = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space"];
+    const target = event.target;
+    const controlHasFocus = target instanceof Element &&
+      target.closest("button, a, input, select, textarea, [contenteditable='true']");
+    if (state === "playing" && controlHasFocus && gameControls.includes(event.code)) return;
+    if (state === "playing" && gameControls.includes(event.code)) {
       event.preventDefault();
     }
     if (!event.repeat) justPressed.add(event.code);
@@ -1989,8 +2041,15 @@
   });
   window.addEventListener("resize", resizeCanvas);
   startButton.addEventListener("click", startGame);
+  instructionsButton.addEventListener("click", showInstructions);
+  instructionsStartButton.addEventListener("click", startGame);
+  backToMenuButton.addEventListener("click", returnFromInstructions);
+  mainMenuButton.addEventListener("click", returnToMainMenu);
+  restartButton.addEventListener("click", startGame);
   continueButton.addEventListener("click", continueToNextLevel);
-  soundToggle.addEventListener("click", toggleGameAudio);
+  for (const soundToggle of soundToggles) {
+    soundToggle.addEventListener("click", toggleGameAudio);
+  }
 
   resizeCanvas();
   resetGame();

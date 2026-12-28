@@ -9,7 +9,7 @@
   <script src="game.js" defer></script>
 </head>
 <body>
-  <main class="game-shell">
+  <main class="game-shell" data-ui="menu">
     <header class="game-header">
       <p class="eyebrow">A little adventure in the treetops</p>
       <h1>Rainforest Canopy</h1>
@@ -44,25 +44,60 @@
       </canvas>
 
       <div class="start-screen" id="start-screen">
-        <div class="start-card">
-          <p class="card-kicker">Welcome to the wild</p>
-          <h2 id="screen-title" aria-live="polite">Ready to explore?</h2>
-          <p id="screen-copy">Collect all ten glowing seeds, reach the lower-right branch, and watch for falling branches, thorny vines, and slippery leaves.</p>
-          <p class="controls-copy">Move: <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>
-            <span aria-hidden="true"> · </span> Jump: <kbd>Space</kbd> or <kbd>↑</kbd></p>
-          <div class="result-summary" id="result-summary" hidden>
-            <div>
-              <span>Final score</span>
-              <strong id="final-score">0</strong>
-            </div>
-            <div>
-              <span>Seeds collected</span>
-              <strong id="final-seeds">0 / 10</strong>
+        <section class="screen-panel is-active" id="main-menu" aria-hidden="false">
+          <div class="start-card menu-card">
+            <p class="card-kicker">Welcome to the wild</p>
+            <h2>Your canopy adventure awaits</h2>
+            <p>Leap across the rainforest, gather glowing seeds, and find your way to the final bough.</p>
+            <div class="menu-actions">
+              <button id="start-button" type="button">Start Game</button>
+              <button class="button-secondary" id="instructions-button" type="button">Instructions</button>
+              <button class="sound-toggle button-secondary" id="menu-sound-toggle" type="button"
+                aria-pressed="true" aria-label="Mute game audio">Sound: On</button>
             </div>
           </div>
-          <button id="start-button" type="button">Start Game</button>
-          <button id="continue-button" type="button" hidden>Continue to Level 2</button>
-        </div>
+        </section>
+
+        <section class="screen-panel" id="instructions-screen" aria-hidden="true">
+          <div class="start-card instructions-card">
+            <p class="card-kicker">A guide to the canopy</p>
+            <h2 id="instructions-title" tabindex="-1">How to play</h2>
+            <ul class="instructions-list">
+              <li><strong>Move:</strong> use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.</li>
+              <li><strong>Jump:</strong> press <kbd>Space</kbd> or <kbd>↑</kbd>; steer while airborne and land on branches.</li>
+              <li><strong>Collect:</strong> gather the required glowing seeds, then reach the marked destination before time runs out.</li>
+              <li><strong>Watch your step:</strong> falling out of the canopy or running out of time ends the run. Avoid hazards and heed platform warnings.</li>
+              <li><strong>Level goals:</strong> collect all 10 seeds in Level 1; collect at least 6 of 10 in Level 2.</li>
+            </ul>
+            <div class="menu-actions">
+              <button id="instructions-start-button" type="button">Start Game</button>
+              <button class="button-secondary" id="back-to-menu-button" type="button">Back to Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="screen-panel" id="result-screen" aria-hidden="true">
+          <div class="start-card result-card">
+            <p class="card-kicker">Rainforest Canopy</p>
+            <h2 id="screen-title" aria-live="polite">Level Complete!</h2>
+            <p id="screen-copy"></p>
+            <div class="result-summary" id="result-summary" hidden>
+              <div>
+                <span>Final score</span>
+                <strong id="final-score">0</strong>
+              </div>
+              <div>
+                <span>Seeds collected</span>
+                <strong id="final-seeds">0 / 10</strong>
+              </div>
+            </div>
+            <div class="menu-actions">
+              <button id="restart-button" type="button">Restart Level</button>
+              <button id="continue-button" type="button" hidden>Continue to Level 2</button>
+              <button class="button-secondary" id="main-menu-button" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
     <div class="footer-bar">
