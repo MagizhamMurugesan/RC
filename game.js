@@ -131,23 +131,30 @@
     player.velocityY += PLAYER_GRAVITY * deltaTime;
     player.onGround = false;
 
-    if (previousY + player.height <= GROUND_Y && player.y + player.height >= GROUND_Y) {
-      player.y = GROUND_Y - player.height;
-      player.velocityY = 0;
-      player.onGround = true;
+    let landingSurface = null;
+    if (player.velocityY >= 0) {
+      const previousBottom = previousY + player.height;
+      const currentBottom = player.y + player.height;
+      if (previousBottom <= GROUND_Y && currentBottom >= GROUND_Y) {
+        landingSurface = GROUND_Y;
+      }
+
+      for (const platform of platforms) {
+        const crossedPlatform = previousBottom <= platform.y && currentBottom >= platform.y;
+        const overlapsPlatform = player.x + player.width > platform.x &&
+          player.x < platform.x + platform.width;
+
+        if (crossedPlatform && overlapsPlatform &&
+          (landingSurface === null || platform.y < landingSurface)) {
+          landingSurface = platform.y;
+        }
+      }
     }
 
-    for (const platform of platforms) {
-      const crossedPlatform = previousY + player.height <= platform.y &&
-        player.y + player.height >= platform.y;
-      const overlapsPlatform = player.x + player.width > platform.x &&
-        player.x < platform.x + platform.width;
-
-      if (player.velocityY >= 0 && crossedPlatform && overlapsPlatform) {
-        player.y = platform.y - player.height;
-        player.velocityY = 0;
-        player.onGround = true;
-      }
+    if (landingSurface !== null) {
+      player.y = landingSurface - player.height;
+      player.velocityY = 0;
+      player.onGround = true;
     }
 
     if (!player.onGround) {
@@ -443,44 +450,73 @@
   }
 
   function drawPlatforms() {
-    for (const platform of platforms) {
+    for (let index = 0; index < platforms.length; index += 1) {
+      const platform = platforms[index];
+      const leafColor = index % 2 ? "#6f9a54" : "#82a75b";
+
+      drawBroadLeaf(platform.x + 14, platform.y + 10, 50, 19, -0.48, leafColor);
+      drawBroadLeaf(platform.x + platform.width - 14, platform.y + 10, 50, 19, Math.PI + 0.48, "#547f49");
+
       context.fillStyle = "#4e4933";
       context.beginPath();
-      context.moveTo(platform.x - 12, platform.y + 9);
-      context.quadraticCurveTo(platform.x + platform.width * 0.45, platform.y + 21, platform.x + platform.width + 13, platform.y + 7);
-      context.lineTo(platform.x + platform.width + 10, platform.y + 15);
-      context.quadraticCurveTo(platform.x + platform.width * 0.45, platform.y + 28, platform.x - 10, platform.y + 17);
+      context.moveTo(platform.x - 12, platform.y + 5);
+      context.quadraticCurveTo(platform.x + platform.width * 0.45, platform.y + 16, platform.x + platform.width + 13, platform.y + 4);
+      context.lineTo(platform.x + platform.width + 10, platform.y + 13);
+      context.quadraticCurveTo(platform.x + platform.width * 0.45, platform.y + 23, platform.x - 10, platform.y + 14);
       context.closePath();
       context.fill();
 
-      context.fillStyle = "#87663d";
+      const wood = context.createLinearGradient(0, platform.y, 0, platform.y + 13);
+      wood.addColorStop(0, "#a17a49");
+      wood.addColorStop(1, "#684d34");
+      context.fillStyle = wood;
       context.beginPath();
-      context.moveTo(platform.x - 10, platform.y + 7);
-      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 17, platform.x + platform.width + 12, platform.y + 6);
-      context.lineTo(platform.x + platform.width + 8, platform.y + 12);
-      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 22, platform.x - 8, platform.y + 14);
+      context.moveTo(platform.x - 10, platform.y + 2);
+      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 11, platform.x + platform.width + 12, platform.y + 2);
+      context.lineTo(platform.x + platform.width + 8, platform.y + 10);
+      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 19, platform.x - 8, platform.y + 11);
       context.closePath();
       context.fill();
 
-      context.strokeStyle = "#aab45e";
-      context.lineWidth = 6;
+      context.strokeStyle = "#b1bf67";
+      context.lineWidth = 5;
       context.lineCap = "round";
       context.beginPath();
-      context.moveTo(platform.x - 4, platform.y + 3);
-      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 11, platform.x + platform.width + 6, platform.y + 2);
+      context.moveTo(platform.x - 4, platform.y);
+      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 5, platform.x + platform.width + 6, platform.y);
       context.stroke();
       context.lineCap = "butt";
 
-      for (let x = platform.x + 30; x < platform.x + platform.width; x += 83) {
-        drawLeafCluster(x, platform.y + 1, 12, x % 2 ? "#718d47" : "#8ca453");
+      for (let x = platform.x + 34; x < platform.x + platform.width; x += 92) {
+        drawBroadLeaf(x, platform.y + 4, 27, 8, -0.1, leafColor);
       }
-      context.strokeStyle = "rgba(226, 207, 148, 0.46)";
+      context.strokeStyle = "rgba(226, 207, 148, 0.56)";
       context.lineWidth = 2;
       context.beginPath();
-      context.moveTo(platform.x + 13, platform.y + 9);
-      context.quadraticCurveTo(platform.x + platform.width * 0.5, platform.y + 17, platform.x + platform.width - 13, platform.y + 8);
+      context.moveTo(platform.x + 13, platform.y + 5);
+      context.quadraticCurveTo(platform.x + platform.width * 0.5, platform.y + 13, platform.x + platform.width - 13, platform.y + 5);
       context.stroke();
     }
+  }
+
+  function drawBroadLeaf(x, y, length, width, rotation, color) {
+    context.save();
+    context.translate(x, y);
+    context.rotate(rotation);
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.quadraticCurveTo(length * 0.3, -width * 0.8, length, -width * 0.08);
+    context.quadraticCurveTo(length * 0.62, width * 0.72, 0, 0);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "rgba(219, 232, 157, 0.58)";
+    context.lineWidth = 1.4;
+    context.beginPath();
+    context.moveTo(2, 0);
+    context.quadraticCurveTo(length * 0.5, 1, length - 2, -width * 0.08);
+    context.stroke();
+    context.restore();
   }
 
   function drawLeafCluster(x, y, size, color) {
