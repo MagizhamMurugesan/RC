@@ -157,93 +157,253 @@
   }
 
   function drawBackground(time) {
+    const movement = (player.x + player.width / 2 - WIDTH / 2) / (WIDTH / 2);
+    const parallax = movement * 42;
     const sky = context.createLinearGradient(0, 0, 0, HEIGHT);
-    sky.addColorStop(0, "#286b60");
-    sky.addColorStop(0.55, "#79a86b");
-    sky.addColorStop(1, "#c1c77a");
+    sky.addColorStop(0, "#164d50");
+    sky.addColorStop(0.46, "#4d8c75");
+    sky.addColorStop(1, "#a9bb79");
     context.fillStyle = sky;
     context.fillRect(0, 0, WIDTH, HEIGHT);
 
-    context.fillStyle = "rgba(242, 221, 133, 0.34)";
-    context.beginPath();
-    context.arc(710, 115, 72, 0, Math.PI * 2);
-    context.fill();
-
-    drawFoliageLayer(330, "#356e50", 0.22, 1);
-    drawFoliageLayer(398, "#245b43", 0.18, 2);
-    drawFoliageLayer(453, "#174635", 0.14, 3);
-    drawTrunks();
-    drawVines(time);
+    drawSunlight(time);
+    drawDistantRidges(parallax * 0.18);
+    drawFoliageLayer(344, "#477e61", 0.25, 1, parallax * 0.38, time);
+    drawWaterfalls(time, parallax * 0.3);
+    drawFoliageLayer(399, "#2c684d", 0.2, 2, parallax * 0.66, time);
+    drawFoliageLayer(453, "#194b3b", 0.15, 3, parallax, time);
+    drawTrunks(parallax * 0.9);
+    drawCanopy(time, parallax);
+    drawVines(time, parallax * 0.8);
+    drawMist(time);
     drawGround();
   }
 
-  function drawFoliageLayer(baseY, color, sway, layer) {
-    context.fillStyle = color;
-    context.beginPath();
-    context.moveTo(0, HEIGHT);
-    context.lineTo(0, baseY);
-    for (let x = 0; x <= WIDTH + 60; x += 60) {
-      const variation = Math.sin((x + layer * 53) * 0.025) * 27;
-      context.quadraticCurveTo(x + 28, baseY - 54 + variation, x + 60, baseY + variation);
+  function drawSunlight(time) {
+    const glow = context.createRadialGradient(715, 112, 12, 715, 112, 210);
+    glow.addColorStop(0, "rgba(255, 237, 164, 0.44)");
+    glow.addColorStop(0.32, "rgba(238, 224, 146, 0.17)");
+    glow.addColorStop(1, "rgba(238, 224, 146, 0)");
+    context.fillStyle = glow;
+    context.fillRect(480, 0, 470, 340);
+
+    context.save();
+    context.globalAlpha = 0.11 + Math.sin(time * 0.0006) * 0.015;
+    const rays = [
+      [[646, 70], [675, 70], [485, 465], [421, 465]],
+      [[710, 82], [732, 82], [632, 440], [584, 440]],
+      [[765, 88], [782, 88], [835, 405], [797, 405]]
+    ];
+    for (const ray of rays) {
+      const beam = context.createLinearGradient(ray[0][0], ray[0][1], ray[2][0], ray[2][1]);
+      beam.addColorStop(0, "rgba(255, 244, 184, 0.55)");
+      beam.addColorStop(1, "rgba(255, 244, 184, 0)");
+      context.fillStyle = beam;
+      context.beginPath();
+      context.moveTo(ray[0][0], ray[0][1]);
+      context.lineTo(ray[1][0], ray[1][1]);
+      context.lineTo(ray[2][0], ray[2][1]);
+      context.lineTo(ray[3][0], ray[3][1]);
+      context.closePath();
+      context.fill();
     }
-    context.lineTo(WIDTH, HEIGHT);
+    context.restore();
+  }
+
+  function drawDistantRidges(offset) {
+    context.save();
+    context.translate(offset, 0);
+    context.fillStyle = "#71977a";
+    context.beginPath();
+    context.moveTo(-80, 390);
+    context.lineTo(-80, 285);
+    context.quadraticCurveTo(68, 190, 194, 278);
+    context.quadraticCurveTo(320, 180, 457, 277);
+    context.quadraticCurveTo(602, 168, 744, 278);
+    context.quadraticCurveTo(890, 190, 1040, 280);
+    context.lineTo(1040, 420);
     context.closePath();
     context.fill();
 
-    for (let x = 26; x < WIDTH; x += 86) {
-      const y = baseY - 30 + Math.sin(x * 0.03 + layer) * 25;
-      const offset = Math.sin(x * 0.02 + layer) * sway * 18;
-      drawLeafCluster(x + offset, y, 30, color);
-    }
+    context.fillStyle = "rgba(196, 213, 153, 0.2)";
+    context.beginPath();
+    context.moveTo(-50, 325);
+    context.quadraticCurveTo(170, 245, 365, 319);
+    context.quadraticCurveTo(558, 225, 780, 309);
+    context.quadraticCurveTo(912, 259, 1010, 315);
+    context.lineTo(1010, 365);
+    context.lineTo(-50, 365);
+    context.closePath();
+    context.fill();
+    context.restore();
   }
 
-  function drawLeafCluster(x, y, size, color) {
-    context.fillStyle = color;
-    for (let index = 0; index < 5; index += 1) {
-      const angle = (index / 4 - 0.5) * Math.PI * 0.82;
-      context.save();
-      context.translate(x, y);
-      context.rotate(angle);
+  function drawWaterfalls(time, offset) {
+    context.save();
+    context.translate(offset, 0);
+    const falls = [
+      { x: 428, top: 246, width: 44, height: 176 },
+      { x: 769, top: 249, width: 32, height: 143 }
+    ];
+
+    for (const fall of falls) {
+      context.fillStyle = "rgba(35, 77, 65, 0.55)";
       context.beginPath();
-      context.ellipse(0, -size * 0.45, size * 0.17, size * 0.58, 0, 0, Math.PI * 2);
+      context.moveTo(fall.x - 22, fall.top + 10);
+      context.quadraticCurveTo(fall.x + 10, fall.top - 7, fall.x + fall.width + 19, fall.top + 7);
+      context.lineTo(fall.x + fall.width + 8, fall.top + fall.height + 8);
+      context.lineTo(fall.x - 14, fall.top + fall.height + 8);
+      context.closePath();
       context.fill();
+
+      context.save();
+      context.beginPath();
+      context.moveTo(fall.x, fall.top);
+      context.quadraticCurveTo(fall.x + fall.width / 2, fall.top + 5, fall.x + fall.width, fall.top);
+      context.lineTo(fall.x + fall.width - 5, fall.top + fall.height);
+      context.quadraticCurveTo(fall.x + fall.width / 2, fall.top + fall.height + 10, fall.x + 4, fall.top + fall.height);
+      context.closePath();
+      context.clip();
+
+      const water = context.createLinearGradient(fall.x, fall.top, fall.x + fall.width, fall.top);
+      water.addColorStop(0, "rgba(150, 220, 204, 0.52)");
+      water.addColorStop(0.45, "rgba(210, 243, 218, 0.78)");
+      water.addColorStop(1, "rgba(98, 177, 163, 0.48)");
+      context.fillStyle = water;
+      context.fillRect(fall.x - 4, fall.top, fall.width + 8, fall.height + 12);
+
+      context.strokeStyle = "rgba(240, 255, 222, 0.55)";
+      context.lineWidth = 2;
+      for (let index = 0; index < 5; index += 1) {
+        const streamX = fall.x + 5 + index * (fall.width - 10) / 4;
+        const streamY = fall.top + ((time * 0.12 + index * 47) % fall.height);
+        context.beginPath();
+        context.moveTo(streamX, streamY);
+        context.lineTo(streamX + Math.sin(time * 0.002 + index) * 2, Math.min(streamY + 25, fall.top + fall.height));
+        context.stroke();
+      }
       context.restore();
+
+      context.fillStyle = "rgba(211, 241, 205, 0.27)";
+      context.beginPath();
+      context.ellipse(fall.x + fall.width / 2, fall.top + fall.height, fall.width * 0.9, 9, 0, 0, Math.PI * 2);
+      context.fill();
     }
+    context.restore();
   }
 
-  function drawTrunks() {
+  function drawFoliageLayer(baseY, color, sway, layer, parallax, time) {
+    context.save();
+    context.translate(parallax, 0);
+    context.fillStyle = color;
+    context.beginPath();
+    context.moveTo(-120, HEIGHT);
+    context.lineTo(-120, baseY);
+    for (let x = -120; x <= WIDTH + 120; x += 60) {
+      const variation = Math.sin((x + layer * 53) * 0.025) * 27;
+      context.quadraticCurveTo(x + 28, baseY - 54 + variation, x + 60, baseY + variation);
+    }
+    context.lineTo(WIDTH + 120, HEIGHT);
+    context.closePath();
+    context.fill();
+
+    for (let x = -40; x < WIDTH + 60; x += 86) {
+      const y = baseY - 30 + Math.sin(x * 0.03 + layer) * 25;
+      const breeze = Math.sin(time * 0.0008 + x * 0.02 + layer) * sway * 18;
+      const stagger = Math.sin(x * 0.02 + layer) * sway * 18;
+      drawLeafCluster(x + stagger + breeze, y, 30, color);
+    }
+    context.restore();
+  }
+
+  function drawTrunks(parallax) {
+    context.save();
+    context.translate(parallax, 0);
     const trunks = [
-      { x: 22, width: 73 },
-      { x: 841, width: 91 },
-      { x: 690, width: 33 }
+      { x: -23, width: 82, bend: 26 },
+      { x: 867, width: 105, bend: -31 },
+      { x: 687, width: 28, bend: 13 }
     ];
     for (const trunk of trunks) {
       const bark = context.createLinearGradient(trunk.x, 0, trunk.x + trunk.width, 0);
-      bark.addColorStop(0, "#493d2d");
-      bark.addColorStop(0.5, "#765b38");
-      bark.addColorStop(1, "#3b4d32");
+      bark.addColorStop(0, "#263f32");
+      bark.addColorStop(0.28, "#634f38");
+      bark.addColorStop(0.55, "#846743");
+      bark.addColorStop(1, "#344d36");
       context.fillStyle = bark;
-      context.fillRect(trunk.x, 0, trunk.width, HEIGHT);
-      context.fillStyle = "rgba(210, 184, 112, 0.15)";
-      context.fillRect(trunk.x + trunk.width * 0.3, 0, 4, HEIGHT);
+      context.beginPath();
+      context.moveTo(trunk.x, -20);
+      context.quadraticCurveTo(trunk.x + trunk.width * 0.58, 180, trunk.x + trunk.width + trunk.bend, HEIGHT + 20);
+      context.lineTo(trunk.x - trunk.width * 0.4, HEIGHT + 20);
+      context.quadraticCurveTo(trunk.x + trunk.width * 0.14, 220, trunk.x, -20);
+      context.closePath();
+      context.fill();
+
+      context.strokeStyle = "rgba(218, 190, 127, 0.24)";
+      context.lineWidth = Math.max(3, trunk.width * 0.07);
+      context.beginPath();
+      context.moveTo(trunk.x + trunk.width * 0.25, -8);
+      context.quadraticCurveTo(trunk.x + trunk.width * 0.55, 180, trunk.x + trunk.width * 0.48, HEIGHT);
+      context.stroke();
+
+      context.strokeStyle = "#594a34";
+      context.lineWidth = Math.max(5, trunk.width * 0.1);
+      context.beginPath();
+      context.moveTo(trunk.x + trunk.width * 0.58, 155);
+      context.quadraticCurveTo(trunk.x + trunk.width + 45, 126, trunk.x + trunk.width + 110, 158);
+      context.stroke();
     }
+    context.restore();
   }
 
-  function drawVines(time) {
-    context.lineWidth = 5;
-    context.strokeStyle = "#45683b";
-    for (let index = 0; index < 7; index += 1) {
-      const x = 115 + index * 127;
-      context.beginPath();
-      context.moveTo(x, 0);
-      context.bezierCurveTo(
-        x + Math.sin(time * 0.001 + index) * 10, 130,
-        x - 25, 145,
-        x + 12, 245 + (index % 3) * 24
-      );
-      context.stroke();
-      drawLeafCluster(x + 8, 188 + (index % 3) * 20, 18, "#66884a");
+  function drawCanopy(time, parallax) {
+    context.save();
+    context.translate(parallax * 0.65, 0);
+    context.strokeStyle = "#294c35";
+    context.lineWidth = 18;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(-40, 38);
+    context.bezierCurveTo(120, 15, 208, 129, 348, 76);
+    context.bezierCurveTo(500, 18, 596, 105, 735, 59);
+    context.bezierCurveTo(835, 23, 922, 86, 1010, 35);
+    context.stroke();
+
+    const greens = ["#194936", "#24583d", "#326d47", "#4b804d"];
+    for (let x = -15; x < WIDTH + 50; x += 49) {
+      const sway = Math.sin(time * 0.0007 + x * 0.03) * 4;
+      const y = 35 + Math.sin(x * 0.021) * 29 + sway;
+      drawLeafCluster(x, y, 38 + (Math.sin(x) + 1) * 10, greens[Math.abs(Math.floor(x / 49)) % greens.length]);
     }
+    context.restore();
+  }
+
+  function drawVines(time, parallax) {
+    context.save();
+    context.translate(parallax, 0);
+    context.lineWidth = 4;
+    context.strokeStyle = "#3e7046";
+    for (let index = 0; index < 8; index += 1) {
+      const x = 95 + index * 119;
+      const swing = Math.sin(time * 0.001 + index * 1.7) * 11;
+      const length = 195 + (index % 4) * 37;
+      context.beginPath();
+      context.moveTo(x, -12);
+      context.bezierCurveTo(x + swing, 94, x - 28 + swing, 128, x + 10, length);
+      context.stroke();
+      drawLeafCluster(x + 7, 143 + (index % 3) * 24 + swing * 0.35, 19, "#719353");
+      drawLeafCluster(x + 8, length - 10, 15, "#537c43");
+    }
+    context.restore();
+  }
+
+  function drawMist(time) {
+    const mist = context.createLinearGradient(0, 355, 0, 455);
+    mist.addColorStop(0, "rgba(211, 235, 184, 0)");
+    mist.addColorStop(0.55, "rgba(211, 235, 184, 0.16)");
+    mist.addColorStop(1, "rgba(211, 235, 184, 0)");
+    context.fillStyle = mist;
+    context.fillRect(-50 + Math.sin(time * 0.0002) * 12, 355, WIDTH + 100, 100);
   }
 
   function drawGround() {
@@ -264,14 +424,56 @@
 
   function drawPlatforms() {
     for (const platform of platforms) {
-      context.fillStyle = "#765536";
-      roundedRect(platform.x, platform.y, platform.width, 15, 7);
+      context.fillStyle = "#4e4933";
+      context.beginPath();
+      context.moveTo(platform.x - 12, platform.y + 9);
+      context.quadraticCurveTo(platform.x + platform.width * 0.45, platform.y + 21, platform.x + platform.width + 13, platform.y + 7);
+      context.lineTo(platform.x + platform.width + 10, platform.y + 15);
+      context.quadraticCurveTo(platform.x + platform.width * 0.45, platform.y + 28, platform.x - 10, platform.y + 17);
+      context.closePath();
       context.fill();
-      context.fillStyle = "#a0a753";
-      roundedRect(platform.x - 3, platform.y - 5, platform.width + 6, 9, 5);
+
+      context.fillStyle = "#87663d";
+      context.beginPath();
+      context.moveTo(platform.x - 10, platform.y + 7);
+      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 17, platform.x + platform.width + 12, platform.y + 6);
+      context.lineTo(platform.x + platform.width + 8, platform.y + 12);
+      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 22, platform.x - 8, platform.y + 14);
+      context.closePath();
       context.fill();
-      context.fillStyle = "rgba(230, 210, 143, 0.45)";
-      context.fillRect(platform.x + 14, platform.y + 4, platform.width - 28, 2);
+
+      context.strokeStyle = "#aab45e";
+      context.lineWidth = 6;
+      context.lineCap = "round";
+      context.beginPath();
+      context.moveTo(platform.x - 4, platform.y + 3);
+      context.quadraticCurveTo(platform.x + platform.width * 0.48, platform.y + 11, platform.x + platform.width + 6, platform.y + 2);
+      context.stroke();
+      context.lineCap = "butt";
+
+      for (let x = platform.x + 30; x < platform.x + platform.width; x += 83) {
+        drawLeafCluster(x, platform.y + 1, 12, x % 2 ? "#718d47" : "#8ca453");
+      }
+      context.strokeStyle = "rgba(226, 207, 148, 0.46)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(platform.x + 13, platform.y + 9);
+      context.quadraticCurveTo(platform.x + platform.width * 0.5, platform.y + 17, platform.x + platform.width - 13, platform.y + 8);
+      context.stroke();
+    }
+  }
+
+  function drawLeafCluster(x, y, size, color) {
+    context.fillStyle = color;
+    for (let index = 0; index < 5; index += 1) {
+      const angle = (index / 4 - 0.5) * Math.PI * 0.82;
+      context.save();
+      context.translate(x, y);
+      context.rotate(angle);
+      context.beginPath();
+      context.ellipse(0, -size * 0.45, size * 0.17, size * 0.58, 0, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
     }
   }
 
