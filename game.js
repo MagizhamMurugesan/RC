@@ -30,6 +30,7 @@
   const PLAYER_MAX_FALL_SPEED = 900;
   const HAZARD_INVULNERABILITY_DURATION = 1.05;
   const HAZARD_FEEDBACK_DURATION = 0.8;
+  const MAX_PARTICLES = 160;
 
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
@@ -47,6 +48,7 @@
   const scoreCount = document.querySelector("#score-count");
   const levelCount = document.querySelector("#level-count");
   const timerCount = document.querySelector("#timer-count");
+  const soundToggle = document.querySelector("#sound-toggle");
 
   const levelDefinitions = [
     {
@@ -231,6 +233,7 @@
   let seedsCollected = 0;
   let score = 0;
   let collectionEffects = [];
+  let particles = [];
   let timeRemaining = activeLevel.timeLimit;
   let displayedTime = -1;
   let state = "ready";
@@ -246,6 +249,166 @@
   let cameraTransitionElapsed = 1;
   let cameraTransitionDuration = 1;
   let cameraPulse = 0;
+  let audioContext = null;
+  let masterGain = null;
+  let ambienceGain = null;
+  let ambientNoiseBuffer = null;
+  let ambientStarted = false;
+  let audioEnabled = true;
+  let birdChirpTimer = null;
+
+  function updateSoundToggle() {
+    soundToggle.textContent = audioEnabled ? "Sound: On" : "Sound: Off";
+    soundToggle.setAttribute("aria-pressed", String(audioEnabled));
+    soundToggle.setAttribute("aria-label", audioEnabled ? "Mute game audio" : "Enable game audio");
+  }
+
+  function markAudioUnavailable(error) {
+    audioEnabled = false;
+    soundToggle.disabled = true;
+    soundToggle.textContent = "Audio unavailable";
+    soundToggle.setAttribute("aria-pressed", "false");
+    soundToggle.setAttribute("aria-label", "Game audio unavailable");
+    if (error) console.error("Rainforest Canopy audio could not be resumed.", error);
+  }
+
+  function ensureAudioContext() {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextConstructor) {
+      markAudioUnavailable();
+      return false;
+    }
+
+    if (!audioContext) {
+      audioContext = new AudioContextConstructor();
+      masterGain = audioContext.createGain();
+      masterGain.gain.value = 0;
+      masterGain.connect(audioContext.destination);
+    }
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(markAudioUnavailable);
+    }
+    return true;
+  }
+
+  function createAmbientNoise(filterType, frequency, quality, volume) {
+    const source = audioContext.createBufferSource();
+    source.buffer = ambientNoiseBuffer;
+    source.loop = true;
+    const filter = audioContext.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.value = frequency;
+    filter.Q.value = quality;
+    const gain = audioContext.createGain();
+    gain.gain.value = volume;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(ambienceGain);
+    source.start();
+    return gain;
+  }
+
+  function startGameAudio() {
+    if (!audioEnabled || !ensureAudioContext()) return;
+    masterGain.gain.setTargetAtTime(0.64, audioContext.currentTime, 0.12);
+    if (!ambientStarted) {
+      ambienceGain = audioContext.createGain();
+      ambienceGain.gain.value = 0.82;
+      ambienceGain.connect(masterGain);
+      ambientNoiseBuffer = audioContext.createBuffer(
+        1,
+        audioContext.sampleRate * 3,
+        audioContext.sampleRate
+      );
+      const noiseData = ambientNoiseBuffer.getChannelData(0);
+      let filteredNoise = 0;
+      for (let index = 0; index < noiseData.length; index += 1) {
+        const whiteNoise = Math.random() * 2 - 1;
+        filteredNoise = (filteredNoise + 0.025 * whiteNoise) / 1.025;
+        noiseData[index] = filteredNoise * 12;
+      }
+
+      const windGain = createAmbientNoise("lowpass", 380, 0.45, 0.14);
+      createAmbientNoise("lowpass", 1450, 0.35, 0.09);
+      const windLfo = audioContext.createOscillator();
+      const windDepth = audioContext.createGain();
+      windLfo.frequency.value = 0.09;
+      windDepth.gain.value = 0.018;
+      windLfo.connect(windDepth);
+      windDepth.connect(windGain.gain);
+      windLfo.start();
+      ambientStarted = true;
+    }
+    if (birdChirpTimer === null) scheduleBirdChirp();
+  }
+
+  function scheduleBirdChirp() {
+    if (!audioEnabled) return;
+    const delay = 2300 + Math.random() * 3900;
+    birdChirpTimer = window.setTimeout(() => {
+      birdChirpTimer = null;
+      if (!audioEnabled) return;
+      const noteCount = 2 + Math.floor(Math.random() * 3);
+      for (let index = 0; index < noteCount; index += 1) {
+        const frequency = 1850 + Math.random() * 850;
+        playTone(frequency, frequency * (1.08 + Math.random() * 0.16), 0.11, "sine", 0.035, index * 0.095, ambienceGain);
+      }
+      scheduleBirdChirp();
+    }, delay);
+  }
+
+  function playTone(startFrequency, endFrequency, duration, waveform, volume, delay = 0, destination) {
+    if (!audioEnabled || !audioContext || !masterGain) return;
+    const oscillator = audioContext.createOscillator();
+    const envelope = audioContext.createGain();
+    const startTime = audioContext.currentTime + delay;
+    const output = destination || masterGain;
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(startFrequency, startTime);
+    oscillator.frequency.exponentialRampToValueAtTime(endFrequency, startTime + duration);
+    envelope.gain.setValueAtTime(0.0001, startTime);
+    envelope.gain.exponentialRampToValueAtTime(volume, startTime + Math.min(0.018, duration / 3));
+    envelope.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+    oscillator.connect(envelope);
+    envelope.connect(output);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.01);
+  }
+
+  function playJumpSound() {
+    playTone(360, 610, 0.16, "triangle", 0.09);
+  }
+
+  function playCollectionSound() {
+    playTone(720, 1050, 0.12, "sine", 0.085);
+    playTone(1040, 1480, 0.15, "sine", 0.07, 0.075);
+  }
+
+  function playLandingSound() {
+    playTone(145, 78, 0.11, "triangle", 0.065);
+  }
+
+  function playCompletionSound() {
+    playTone(520, 720, 0.2, "sine", 0.11);
+    playTone(660, 900, 0.22, "sine", 0.1, 0.12);
+    playTone(820, 1180, 0.32, "sine", 0.12, 0.25);
+  }
+
+  function toggleGameAudio() {
+    audioEnabled = !audioEnabled;
+    updateSoundToggle();
+    if (audioEnabled) {
+      startGameAudio();
+      return;
+    }
+    if (birdChirpTimer !== null) {
+      window.clearTimeout(birdChirpTimer);
+      birdChirpTimer = null;
+    }
+    if (audioContext && masterGain) {
+      masterGain.gain.setTargetAtTime(0, audioContext.currentTime, 0.04);
+    }
+  }
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
@@ -304,6 +467,7 @@
     seedsCollected = 0;
     score = 0;
     collectionEffects = [];
+    particles = [];
     timeRemaining = activeLevel.timeLimit;
     displayedTime = -1;
     tutorialStep = currentLevel === 1 ? 0 : TUTORIAL_TIPS.length - 1;
@@ -324,6 +488,7 @@
   }
 
   function startGame() {
+    startGameAudio();
     resetGame();
     state = "playing";
     transitionCamera(0.972, 0.55);
@@ -343,6 +508,17 @@
 
     if (won) {
       if (currentLevel === 1) unlockedLevel = Math.max(unlockedLevel, 2);
+      playCompletionSound();
+      spawnParticles(
+        player.x + player.width / 2,
+        player.y + player.height / 2,
+        30,
+        ["#fff0a8", "#c4f178", "#8cf0d7", "#ffc995"],
+        230,
+        -160,
+        250
+      );
+      cameraPulse = Math.max(cameraPulse, 0.035);
       screenTitle.textContent = `Level ${currentLevel} Complete!`;
       screenCopy.textContent = currentLevel === 1
         ? "All seeds collected and the final bough reached. Level 2 is unlocked!"
@@ -613,6 +789,14 @@
       effect.age += deltaTime;
       return effect.age < HAZARD_FEEDBACK_DURATION;
     });
+    particles = particles.filter((particle) => {
+      particle.age += deltaTime;
+      particle.x += particle.velocityX * deltaTime;
+      particle.y += particle.velocityY * deltaTime;
+      particle.velocityY += particle.gravity * deltaTime;
+      particle.velocityX *= 1 - Math.min(deltaTime * 1.8, 0.08);
+      return particle.age < particle.lifetime;
+    });
     if (state !== "playing") {
       player.state = "idle";
       return;
@@ -628,6 +812,7 @@
     hazardClock += deltaTime;
     hazardInvulnerability = Math.max(0, hazardInvulnerability - deltaTime);
     updateHazards();
+    const wasGrounded = player.onGround;
     updatePlatforms(deltaTime);
 
     const previousY = player.y;
@@ -657,6 +842,17 @@
       player.velocityY = -PLAYER_JUMP_SPEED;
       player.onGround = false;
       tutorialHasJumped = true;
+      playJumpSound();
+      spawnParticles(
+        player.x + player.width / 2,
+        player.y + player.height - 2,
+        6,
+        ["#c4f178", "#8bb85c", "#d4d986"],
+        78,
+        -24,
+        340
+      );
+      cameraPulse = Math.max(cameraPulse, 0.003);
     }
     justPressed.clear();
 
@@ -705,6 +901,19 @@
       player.y = landingSurface - player.height;
       player.velocityY = 0;
       player.onGround = true;
+      if (!wasGrounded) {
+        playLandingSound();
+        spawnParticles(
+          player.x + player.width / 2,
+          landingSurface - 2,
+          10,
+          ["#b38d55", "#8bb85c", "#d4d986"],
+          125,
+          -68,
+          480
+        );
+        cameraPulse = Math.max(cameraPulse, 0.006);
+      }
       if (landingSurface < GROUND_Y) tutorialHasLanded = true;
     }
 
@@ -736,6 +945,16 @@
         seeds.splice(index, 1);
         seedsCollected += 1;
         score += SEED_SCORE;
+        playCollectionSound();
+        spawnParticles(
+          seed.x,
+          seed.y,
+          9,
+          [seedPalettes[seed.variant].seed, "#fff7bf", "#d4d986"],
+          115,
+          -75,
+          160
+        );
         remainingSeedsCount.textContent = String(seeds.length);
         scoreCount.textContent = String(score);
         collectionEffects.push({
@@ -764,6 +983,25 @@
   function moveTowards(value, target, maxDelta) {
     if (Math.abs(target - value) <= maxDelta) return target;
     return value + Math.sign(target - value) * maxDelta;
+  }
+
+  function spawnParticles(x, y, count, colors, horizontalSpread, initialVelocityY, gravity) {
+    for (let index = 0; index < count; index += 1) {
+      particles.push({
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 6,
+        velocityX: (Math.random() - 0.5) * horizontalSpread,
+        velocityY: initialVelocityY + (Math.random() - 0.5) * 70,
+        gravity,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        size: 1.8 + Math.random() * 2.5,
+        age: 0,
+        lifetime: 0.35 + Math.random() * 0.35
+      });
+    }
+    if (particles.length > MAX_PARTICLES) {
+      particles.splice(0, particles.length - MAX_PARTICLES);
+    }
   }
 
   function transitionCamera(targetScale, duration) {
@@ -936,9 +1174,10 @@
 
     for (let x = -40; x < WIDTH + 60; x += 86) {
       const y = baseY - 30 + Math.sin(x * 0.03 + layer) * 25;
-      const breeze = Math.sin(time * 0.0008 + x * 0.02 + layer) * sway * 18;
+      const breeze = Math.sin(time * 0.0008 + x * 0.02 + layer) * sway * 24;
       const stagger = Math.sin(x * 0.02 + layer) * sway * 18;
-      drawLeafCluster(x + stagger + breeze, y, 30, color);
+      const flutter = Math.sin(time * 0.0011 + x * 0.025 + layer) * sway * 9;
+      drawLeafCluster(x + stagger + breeze, y + flutter, 30, color);
     }
     context.restore();
   }
@@ -998,9 +1237,10 @@
 
     const greens = ["#194936", "#24583d", "#326d47", "#4b804d"];
     for (let x = -15; x < WIDTH + 50; x += 49) {
-      const sway = Math.sin(time * 0.0007 + x * 0.03) * 4;
+      const sway = Math.sin(time * 0.0007 + x * 0.03) * 6;
+      const drift = Math.cos(time * 0.0005 + x * 0.018) * 2;
       const y = 35 + Math.sin(x * 0.021) * 29 + sway;
-      drawLeafCluster(x, y, 38 + (Math.sin(x) + 1) * 10, greens[Math.abs(Math.floor(x / 49)) % greens.length]);
+      drawLeafCluster(x + drift, y, 38 + (Math.sin(x) + 1) * 10, greens[Math.abs(Math.floor(x / 49)) % greens.length]);
     }
     context.restore();
   }
@@ -1447,7 +1687,7 @@
   function drawSeed(seed, time) {
     const palette = seedPalettes[seed.variant];
     const bob = Math.sin(time * 0.003 + seed.phase) * 3;
-    const pulse = 1 + Math.sin(time * 0.006 + seed.phase) * 0.12;
+    const pulse = 1 + Math.sin(time * 0.006 + seed.phase) * 0.16;
     context.save();
     context.translate(seed.x, seed.y + bob);
     context.rotate(Math.sin(time * 0.002 + seed.phase) * 0.14);
@@ -1459,6 +1699,14 @@
     context.beginPath();
     context.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
     context.fill();
+
+    for (let index = 0; index < 3; index += 1) {
+      const angle = time * 0.0015 + seed.phase + index * Math.PI * 2 / 3;
+      context.fillStyle = "rgba(255, 255, 220, 0.78)";
+      context.beginPath();
+      context.arc(Math.cos(angle) * 15, Math.sin(angle) * 12, 1.4, 0, Math.PI * 2);
+      context.fill();
+    }
 
     context.fillStyle = palette.seed;
     context.beginPath();
@@ -1508,6 +1756,19 @@
       context.font = "bold 15px Trebuchet MS, sans-serif";
       context.textAlign = "center";
       context.fillText(`+${SEED_SCORE}`, effect.x, effect.y - 20 - progress * 16);
+      context.restore();
+    }
+  }
+
+  function drawParticles() {
+    for (const particle of particles) {
+      const progress = particle.age / particle.lifetime;
+      context.save();
+      context.globalAlpha = (1 - progress) * (1 - progress);
+      context.fillStyle = particle.color;
+      context.beginPath();
+      context.arc(particle.x, particle.y, particle.size * (1 - progress * 0.45), 0, Math.PI * 2);
+      context.fill();
       context.restore();
     }
   }
@@ -1698,6 +1959,7 @@
     drawHazards(time);
     drawPlayer();
     drawCollectionEffects();
+    drawParticles();
     drawHazardFeedbackEffects();
     context.restore();
   }
@@ -1730,8 +1992,10 @@
   window.addEventListener("resize", resizeCanvas);
   startButton.addEventListener("click", startGame);
   continueButton.addEventListener("click", continueToNextLevel);
+  soundToggle.addEventListener("click", toggleGameAudio);
 
   resizeCanvas();
   resetGame();
+  updateSoundToggle();
   window.requestAnimationFrame(frame);
 })();
