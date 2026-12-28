@@ -10,8 +10,8 @@
   const LEVEL_DURATION_SECONDS = 90;
   const TUTORIAL_TIP_DURATION = 1.2;
   const TUTORIAL_TIPS = [
-    "Move: use \u2190/\u2192 or A/D to walk along the forest floor.",
-    "Jump: press Space or \u2191 to hop up onto the low branch.",
+    "Move: use \u2190/\u2192 or A/D to walk along the starting branch.",
+    "Jump: press Space or \u2191 to hop between branches.",
     "Land: steer above a branch and let gravity carry you down safely.",
     "Collect: touch a glowing seed. Each is worth 100 points.",
     "Level 1 goal: collect all 10 seeds, then reach the lower-right branch. Watch for falling branches, thorny vines, and slick leaves."
@@ -38,7 +38,7 @@
   const startButton = document.querySelector("#start-button");
   const screenTitle = document.querySelector("#screen-title");
   const screenCopy = document.querySelector("#screen-copy");
-  const completionSummary = document.querySelector("#completion-summary");
+  const resultSummary = document.querySelector("#result-summary");
   const finalScore = document.querySelector("#final-score");
   const finalSeeds = document.querySelector("#final-seeds");
   const continueButton = document.querySelector("#continue-button");
@@ -435,7 +435,7 @@
     totalSeeds = seedStartPositions.length;
     requiredSeeds = activeLevel.requiredSeeds;
     player.x = PLAYER_START_X;
-    player.y = GROUND_Y - player.height;
+    player.y = platforms[0].y - player.height;
     player.velocityX = 0;
     player.velocityY = 0;
     player.onGround = true;
@@ -479,7 +479,7 @@
     remainingSeedsCount.textContent = String(seeds.length);
     scoreCount.textContent = "0";
     levelCount.textContent = String(currentLevel);
-    completionSummary.hidden = true;
+    resultSummary.hidden = true;
     continueButton.hidden = true;
     startButton.hidden = false;
     updateTimerDisplay();
@@ -498,13 +498,16 @@
     canvas.focus();
   }
 
-  function finishGame(won) {
+  function finishGame(won, lossReason = "timeout") {
+    if (state !== "playing") return;
     state = won ? "won" : "lost";
     transitionCamera(0.965, 0.35);
     gameToolbar.hidden = true;
-    completionSummary.hidden = !won;
+    resultSummary.hidden = false;
     continueButton.hidden = !won || currentLevel !== 1;
-    startButton.hidden = won && currentLevel === 1;
+    startButton.hidden = false;
+    finalScore.textContent = String(score);
+    finalSeeds.textContent = `${seedsCollected} / ${totalSeeds}`;
 
     if (won) {
       if (currentLevel === 1) unlockedLevel = Math.max(unlockedLevel, 2);
@@ -521,15 +524,16 @@
       cameraPulse = Math.max(cameraPulse, 0.035);
       screenTitle.textContent = `Level ${currentLevel} Complete!`;
       screenCopy.textContent = currentLevel === 1
-        ? "All seeds collected and the final bough reached. Level 2 is unlocked!"
+        ? "All required seeds collected and the final bough reached. Level 2 is unlocked!"
         : `${seedsCollected} seeds collected (${requiredSeeds} required) and the highest branch reached!`;
-      finalScore.textContent = String(score);
-      finalSeeds.textContent = `${seedsCollected} / ${totalSeeds}`;
-      startButton.textContent = currentLevel === 2 ? "Replay Level 2" : "Play Again";
+      startButton.textContent = `Replay Level ${currentLevel}`;
     } else {
-      screenTitle.textContent = "Time's up!";
-      screenCopy.textContent = `Time ran out before the objective was complete. You collected ${seedsCollected} of ${totalSeeds} seeds; ${requiredSeeds} are required. Score: ${score}.`;
-      startButton.textContent = "Try Again";
+      const fellFromCanopy = lossReason === "fall";
+      screenTitle.textContent = fellFromCanopy ? "Fell from the canopy!" : "Time's up!";
+      screenCopy.textContent = fellFromCanopy
+        ? `You fell out of the canopy before reaching a branch. You collected ${seedsCollected} of ${totalSeeds} seeds; ${requiredSeeds} are required.`
+        : `Time ran out before the objective was complete. You collected ${seedsCollected} of ${totalSeeds} seeds; ${requiredSeeds} are required.`;
+      startButton.textContent = `Restart Level ${currentLevel}`;
     }
 
     startScreen.hidden = false;
@@ -880,10 +884,6 @@
     if (player.velocityY >= 0) {
       const previousBottom = previousY + player.height;
       const currentBottom = player.y + player.height;
-      if (previousBottom <= GROUND_Y && currentBottom >= GROUND_Y) {
-        landingSurface = GROUND_Y;
-      }
-
       for (const platform of platforms) {
         if (platform.state === "hidden") continue;
         const crossedPlatform = previousBottom <= platform.y && currentBottom >= platform.y;
@@ -894,6 +894,11 @@
           (landingSurface === null || platform.y < landingSurface)) {
           landingSurface = platform.y;
         }
+      }
+
+      if (landingSurface === null && currentBottom >= HEIGHT) {
+        finishGame(false, "fall");
+        return;
       }
     }
 
@@ -968,16 +973,9 @@
     }
     if (seedsCollected >= requiredSeeds && isPlayerOnPlatform(activeLevel.finalPlatformIndex)) {
       finishGame(true);
+      return;
     }
     updateTutorial(deltaTime);
-
-    if (player.y > HEIGHT) {
-      player.x = PLAYER_START_X;
-      player.y = GROUND_Y - player.height;
-      player.velocityX = 0;
-      player.velocityY = 0;
-      player.onGround = true;
-    }
   }
 
   function moveTowards(value, target, maxDelta) {

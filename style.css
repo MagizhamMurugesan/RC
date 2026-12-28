@@ -148,7 +148,7 @@ canvas {
   display: none;
 }
 
-.completion-summary[hidden],
+.result-summary[hidden],
 button[hidden] {
   display: none;
 }
@@ -176,14 +176,14 @@ button[hidden] {
   line-height: 1.5;
 }
 
-.completion-summary {
+.result-summary {
   display: flex;
   justify-content: center;
   gap: 12px;
   margin: 18px 0;
 }
 
-.completion-summary > div {
+.result-summary > div {
   display: grid;
   gap: 4px;
   min-width: 120px;
@@ -193,14 +193,14 @@ button[hidden] {
   background: rgba(244, 243, 213, 0.07);
 }
 
-.completion-summary span {
+.result-summary span {
   color: #d4d986;
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.completion-summary strong {
+.result-summary strong {
   color: #fff8d8;
   font-size: 1.2rem;
   font-variant-numeric: tabular-nums;
@@ -316,17 +316,17 @@ button:focus-visible {
     font-size: 0.85rem;
   }
 
-  .completion-summary {
+  .result-summary {
     gap: 7px;
     margin: 10px 0;
   }
 
-  .completion-summary > div {
+  .result-summary > div {
     min-width: 0;
     padding: 7px 10px;
   }
 
-  .completion-summary span {
+  .result-summary span {
     font-size: 0.58rem;
   }
 
