@@ -7,6 +7,7 @@
   const TOTAL_SEEDS = 10;
   const SEED_SCORE = 100;
   const COLLECTION_EFFECT_DURATION = 0.48;
+  const CAMERA_BASE_SCALE = 0.985;
   const ROUND_DURATION_SECONDS = 90;
   const LEVEL_NUMBER = 1;
   const PLAYER_SPEED = 260;
@@ -82,17 +83,22 @@
   let displayedTime = -1;
   let state = "ready";
   let lastFrameTime = 0;
+  let cameraScale = CAMERA_BASE_SCALE;
+  let cameraStartScale = CAMERA_BASE_SCALE;
+  let cameraTargetScale = CAMERA_BASE_SCALE;
+  let cameraTransitionElapsed = 1;
+  let cameraTransitionDuration = 1;
+  let cameraPulse = 0;
 
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(bounds.width * pixelRatio);
     canvas.height = Math.round(bounds.height * pixelRatio);
-    context.setTransform(
-      canvas.width / WIDTH, 0,
-      0, canvas.height / HEIGHT,
-      0, 0
-    );
+    const scale = Math.min(canvas.width / WIDTH, canvas.height / HEIGHT);
+    const offsetX = (canvas.width - WIDTH * scale) / 2;
+    const offsetY = (canvas.height - HEIGHT * scale) / 2;
+    context.setTransform(scale, 0, 0, scale, offsetX, offsetY);
   }
 
   function resetGame() {
@@ -124,6 +130,7 @@
   function startGame() {
     resetGame();
     state = "playing";
+    transitionCamera(0.972, 0.55);
     startScreen.hidden = true;
     hud.hidden = false;
     canvas.focus();
@@ -131,6 +138,7 @@
 
   function finishGame(won) {
     state = won ? "won" : "lost";
+    transitionCamera(0.965, 0.35);
     hud.hidden = true;
     screenTitle.textContent = won ? "Canopy explorer!" : "Time's up!";
     screenCopy.textContent = won
@@ -151,6 +159,7 @@
   }
 
   function update(deltaTime, elapsedTime = deltaTime) {
+    updateCamera(deltaTime);
     player.animationTime += deltaTime;
     collectionEffects = collectionEffects.filter((effect) => {
       effect.age += deltaTime;
@@ -260,6 +269,7 @@
           color: seedPalettes[seed.variant].seed,
           age: 0
         });
+        cameraPulse = Math.min(cameraPulse + 0.006, 0.015);
         if (seedsCollected === TOTAL_SEEDS) finishGame(true);
       }
     }
@@ -276,6 +286,23 @@
   function moveTowards(value, target, maxDelta) {
     if (Math.abs(target - value) <= maxDelta) return target;
     return value + Math.sign(target - value) * maxDelta;
+  }
+
+  function transitionCamera(targetScale, duration) {
+    cameraStartScale = cameraScale;
+    cameraTargetScale = targetScale;
+    cameraTransitionElapsed = 0;
+    cameraTransitionDuration = duration;
+  }
+
+  function updateCamera(deltaTime) {
+    if (cameraTransitionElapsed < cameraTransitionDuration) {
+      cameraTransitionElapsed = Math.min(cameraTransitionElapsed + deltaTime, cameraTransitionDuration);
+      const progress = cameraTransitionElapsed / cameraTransitionDuration;
+      const easedProgress = 1 - Math.pow(1 - progress, 3);
+      cameraScale = cameraStartScale + (cameraTargetScale - cameraStartScale) * easedProgress;
+    }
+    cameraPulse = moveTowards(cameraPulse, 0, deltaTime * 0.025);
   }
 
   function drawBackground(time) {
@@ -851,11 +878,20 @@
   }
 
   function render(time) {
+    context.save();
+    context.fillStyle = "#123b32";
+    context.fillRect(0, 0, WIDTH, HEIGHT);
+    const scale = cameraScale - cameraPulse;
+    context.translate(WIDTH / 2, HEIGHT / 2);
+    context.scale(scale, scale);
+    context.translate(-WIDTH / 2, -HEIGHT / 2);
+
     drawBackground(time);
     drawPlatforms();
     for (const seed of seeds) drawSeed(seed, time);
     drawPlayer();
     drawCollectionEffects();
+    context.restore();
   }
 
   function frame(time) {
