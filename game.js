@@ -5,6 +5,9 @@
   const HEIGHT = 540;
   const GROUND_Y = 490;
   const TOTAL_FRUIT = 5;
+  const PLAYER_SPEED = 260;
+  const PLAYER_GRAVITY = 1500;
+  const PLAYER_JUMP_SPEED = 590;
 
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
@@ -39,10 +42,13 @@
     velocityX: 0,
     velocityY: 0,
     onGround: true,
-    facing: 1
+    facing: 1,
+    state: "idle",
+    animationTime: 0
   };
 
   const keys = new Set();
+  const justPressed = new Set();
   let fruits = [];
   let collected = 0;
   let state = "ready";
@@ -67,10 +73,13 @@
     player.velocityY = 0;
     player.onGround = true;
     player.facing = 1;
+    player.state = "idle";
+    player.animationTime = 0;
     fruits = fruitStartPositions.map((fruit) => ({ ...fruit, collected: false }));
     collected = 0;
     fruitCount.textContent = `0 / ${TOTAL_FRUIT}`;
     keys.clear();
+    justPressed.clear();
   }
 
   function startGame() {
@@ -92,29 +101,34 @@
   }
 
   function update(deltaTime) {
-    if (state !== "playing") return;
+    player.animationTime += deltaTime;
+    if (state !== "playing") {
+      player.state = "idle";
+      return;
+    }
 
     const previousY = player.y;
-    const speed = 260;
     player.velocityX = 0;
 
     if (keys.has("ArrowLeft") || keys.has("KeyA")) {
-      player.velocityX = -speed;
+      player.velocityX = -PLAYER_SPEED;
       player.facing = -1;
     }
     if (keys.has("ArrowRight") || keys.has("KeyD")) {
-      player.velocityX = speed;
+      player.velocityX = PLAYER_SPEED;
       player.facing = 1;
     }
-    if ((keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW")) && player.onGround) {
-      player.velocityY = -590;
+    const jumpPressed = ["Space", "ArrowUp", "KeyW"].some((key) => justPressed.has(key));
+    if (jumpPressed && player.onGround) {
+      player.velocityY = -PLAYER_JUMP_SPEED;
       player.onGround = false;
     }
+    justPressed.clear();
 
     player.x += player.velocityX * deltaTime;
     player.x = Math.max(0, Math.min(WIDTH - player.width, player.x));
     player.y += player.velocityY * deltaTime;
-    player.velocityY += 1500 * deltaTime;
+    player.velocityY += PLAYER_GRAVITY * deltaTime;
     player.onGround = false;
 
     if (previousY + player.height <= GROUND_Y && player.y + player.height >= GROUND_Y) {
@@ -134,6 +148,12 @@
         player.velocityY = 0;
         player.onGround = true;
       }
+    }
+
+    if (!player.onGround) {
+      player.state = player.velocityY < 0 ? "jumping" : "falling";
+    } else {
+      player.state = player.velocityX === 0 ? "idle" : "walking";
     }
 
     for (const fruit of fruits) {
@@ -525,13 +545,70 @@
   function drawPlayer() {
     const centerX = player.x + player.width / 2;
     const centerY = player.y + player.height / 2;
+    const time = player.animationTime;
+    let bob = 0;
+    let legSwing = 0;
+    let armSwing = 0;
+    let tilt = 0;
+    let stretchX = 1;
+    let stretchY = 1;
+
+    if (player.state === "idle") {
+      bob = Math.sin(time * 2.8) * 1.2;
+      stretchY = 1 + Math.sin(time * 2.8) * 0.025;
+    } else if (player.state === "walking") {
+      bob = Math.abs(Math.sin(time * 11)) * 2;
+      legSwing = Math.sin(time * 11) * 0.65;
+      armSwing = Math.sin(time * 11) * 0.45;
+    } else if (player.state === "jumping") {
+      tilt = -0.1;
+      stretchX = 0.91;
+      stretchY = 1.14;
+      legSwing = -0.8;
+      armSwing = -0.8;
+    } else if (player.state === "falling") {
+      tilt = 0.12;
+      stretchX = 1.08;
+      stretchY = 0.92;
+      legSwing = 0.8;
+      armSwing = 1;
+    }
+
+    const blink = time % 4.6 > 4.48;
     context.save();
-    context.translate(centerX, centerY);
+    context.translate(centerX, centerY + bob);
     context.scale(player.facing, 1);
 
     context.fillStyle = "rgba(17, 47, 33, 0.25)";
     context.beginPath();
-    context.ellipse(0, player.height / 2 + 4, 25, 6, 0, 0, Math.PI * 2);
+    context.ellipse(0, player.height / 2 + 5 - bob, 20, 5, 0, 0, Math.PI * 2);
+    context.fill();
+
+    context.save();
+    context.rotate(tilt);
+    context.scale(stretchX, stretchY);
+
+    context.fillStyle = "#755333";
+    roundedRect(-19, -1, 12, 19, 4);
+    context.fill();
+    context.fillStyle = "#d7a858";
+    roundedRect(-17, 3, 8, 8, 2);
+    context.fill();
+    context.strokeStyle = "#4a6337";
+    context.lineWidth = 3;
+    context.beginPath();
+    context.moveTo(-12, 0);
+    context.quadraticCurveTo(-9, 5, -5, 8);
+    context.stroke();
+
+    drawLimb(-10, 11, -14 + legSwing * 8, 20, "#4d8c45", 7);
+    drawLimb(9, 11, 13 - legSwing * 8, 20, "#4d8c45", 7);
+    drawLimb(-13, -1, -18 - armSwing * 8, 8 + armSwing * 3, "#65a94a", 6);
+    drawLimb(13, -1, 17 + armSwing * 8, 8 - armSwing * 3, "#65a94a", 6);
+    context.fillStyle = "#e9bd63";
+    context.beginPath();
+    context.ellipse(-14 + legSwing * 8, 20, 6, 3, 0, 0, Math.PI * 2);
+    context.ellipse(13 - legSwing * 8, 20, 6, 3, 0, 0, Math.PI * 2);
     context.fill();
 
     context.fillStyle = "#73b84e";
@@ -543,21 +620,47 @@
     context.ellipse(2, 10, 11, 9, 0, 0, Math.PI * 2);
     context.fill();
 
+    context.fillStyle = "#d77843";
+    context.beginPath();
+    context.moveTo(-10, -9);
+    context.quadraticCurveTo(-1, -5, 9, -9);
+    context.lineTo(7, -3);
+    context.quadraticCurveTo(-1, 1, -9, -3);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(-8, -5);
+    context.lineTo(-14 - Math.sin(time * 7) * 2, 1);
+    context.lineTo(-4, -1);
+    context.closePath();
+    context.fill();
+
     context.fillStyle = "#83c958";
     context.beginPath();
     context.arc(-9, -8, 9, 0, Math.PI * 2);
     context.arc(9, -8, 9, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#fff7d7";
-    context.beginPath();
-    context.arc(-9, -8, 5, 0, Math.PI * 2);
-    context.arc(9, -8, 5, 0, Math.PI * 2);
-    context.fill();
-    context.fillStyle = "#263c2d";
-    context.beginPath();
-    context.arc(-8, -7, 2, 0, Math.PI * 2);
-    context.arc(10, -7, 2, 0, Math.PI * 2);
-    context.fill();
+    if (blink) {
+      context.strokeStyle = "#315c39";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(-13, -8);
+      context.lineTo(-5, -8);
+      context.moveTo(5, -8);
+      context.lineTo(13, -8);
+      context.stroke();
+    } else {
+      context.fillStyle = "#fff7d7";
+      context.beginPath();
+      context.ellipse(-9, -8, 5, 5, 0, 0, Math.PI * 2);
+      context.ellipse(9, -8, 5, 5, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = "#263c2d";
+      context.beginPath();
+      context.arc(-8, -7, 2, 0, Math.PI * 2);
+      context.arc(10, -7, 2, 0, Math.PI * 2);
+      context.fill();
+    }
 
     context.strokeStyle = "#315c39";
     context.lineWidth = 2;
@@ -565,6 +668,18 @@
     context.arc(0, 2, 6, 0.2, Math.PI - 0.2);
     context.stroke();
     context.restore();
+    context.restore();
+  }
+
+  function drawLimb(startX, startY, endX, endY, color, width) {
+    context.strokeStyle = color;
+    context.lineWidth = width;
+    context.lineCap = "round";
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.lineTo(endX, endY);
+    context.stroke();
+    context.lineCap = "butt";
   }
 
   function render(time) {
@@ -586,11 +701,18 @@
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "Space"].includes(event.code)) {
       event.preventDefault();
     }
+    if (!event.repeat) justPressed.add(event.code);
     keys.add(event.code);
   });
 
-  window.addEventListener("keyup", (event) => keys.delete(event.code));
-  window.addEventListener("blur", () => keys.clear());
+  window.addEventListener("keyup", (event) => {
+    keys.delete(event.code);
+    justPressed.delete(event.code);
+  });
+  window.addEventListener("blur", () => {
+    keys.clear();
+    justPressed.clear();
+  });
   window.addEventListener("resize", resizeCanvas);
   startButton.addEventListener("click", startGame);
 
