@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b32">
+  <title>Rainforest Canopy</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="game-header">
+      <p class="eyebrow">A little adventure in the treetops</p>
+      <h1>Rainforest Canopy</h1>
+    </header>
+
+    <section class="game-stage" aria-label="Rainforest Canopy game">
+      <canvas id="game-canvas" width="960" height="540" tabindex="0"
+        aria-label="Move the frog with the arrow keys or A and D. Jump with Space or Up. Collect the fruit.">
+        Your browser does not support HTML5 Canvas.
+      </canvas>
+
+      <div class="game-hud" aria-live="polite" hidden>
+        <span class="hud-label">Fruit</span>
+        <span id="fruit-count">0 / 5</span>
+      </div>
+
+      <div class="start-screen" id="start-screen">
+        <div class="start-card">
+          <p class="card-kicker">Welcome to the wild</p>
+          <h2 id="screen-title">Ready to explore?</h2>
+          <p id="screen-copy">Hop through the canopy and gather five juicy fruits.</p>
+          <p class="controls-copy">Move: <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>
+            <span aria-hidden="true"> · </span> Jump: <kbd>Space</kbd> or <kbd>↑</kbd></p>
+          <button id="start-button" type="button">Start Game</button>
+        </div>
+      </div>
+    </section>
+    <p class="footer-note">Take a deep breath. The canopy is yours to explore.</p>
+  </main>
+</body>
+</html>
