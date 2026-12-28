@@ -70,13 +70,11 @@ canvas {
 }
 
 .game-hud {
-  position: absolute;
-  top: 18px;
-  right: 18px;
+  width: fit-content;
+  margin: -8px 0 11px auto;
   display: flex;
   align-items: center;
-  gap: 15px;
-  padding: 9px 16px;
+  padding: 8px 10px;
   border: 1px solid rgba(238, 237, 183, 0.35);
   border-radius: 999px;
   background: rgba(16, 45, 40, 0.78);
@@ -88,12 +86,14 @@ canvas {
 
 .hud-stat {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 9px;
+  gap: 2px;
+  min-width: 65px;
+  padding: 0 11px;
 }
 
 .hud-stat + .hud-stat {
-  padding-left: 15px;
   border-left: 1px solid rgba(238, 237, 183, 0.28);
 }
 
@@ -102,6 +102,13 @@ canvas {
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
+}
+
+.hud-timer > span:last-child {
+  min-width: 3.2em;
+  color: #fff1a8;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .start-screen {
@@ -232,19 +239,19 @@ button:focus-visible {
   }
 
   .game-hud {
-    top: 8px;
-    right: 8px;
-    gap: 9px;
-    padding: 6px 10px;
-    font-size: 0.8rem;
+    margin-top: -5px;
+    margin-bottom: 8px;
+    padding: 6px 5px;
+    font-size: 0.76rem;
   }
 
   .hud-stat {
-    gap: 6px;
+    min-width: 58px;
+    padding: 0 7px;
   }
 
-  .hud-stat + .hud-stat {
-    padding-left: 9px;
+  .hud-label {
+    font-size: 0.58rem;
   }
 }
 

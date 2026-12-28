@@ -15,22 +15,30 @@
       <h1>Rainforest Canopy</h1>
     </header>
 
+    <div class="game-hud" hidden>
+      <div class="hud-stat" aria-live="polite">
+        <span class="hud-label">Seeds left</span>
+        <span id="remaining-seeds-count">10</span>
+      </div>
+      <div class="hud-stat" aria-live="polite">
+        <span class="hud-label">Score</span>
+        <span id="score-count">0</span>
+      </div>
+      <div class="hud-stat">
+        <span class="hud-label">Level</span>
+        <span id="level-count">1</span>
+      </div>
+      <div class="hud-stat hud-timer" role="timer" aria-label="Time remaining">
+        <span class="hud-label">Time</span>
+        <span id="timer-count">01:30</span>
+      </div>
+    </div>
+
     <section class="game-stage" aria-label="Rainforest Canopy game">
       <canvas id="game-canvas" width="960" height="540" tabindex="0"
         aria-label="Move the frog with the arrow keys or A and D. Jump with Space or Up. Collect glowing seeds.">
         Your browser does not support HTML5 Canvas.
       </canvas>
-
-      <div class="game-hud" aria-live="polite" hidden>
-        <div class="hud-stat">
-          <span class="hud-label">Seeds</span>
-          <span id="seed-count">0 / 10</span>
-        </div>
-        <div class="hud-stat">
-          <span class="hud-label">Score</span>
-          <span id="score-count">0</span>
-        </div>
-      </div>
 
       <div class="start-screen" id="start-screen">
         <div class="start-card">

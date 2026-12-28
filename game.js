@@ -7,6 +7,8 @@
   const TOTAL_SEEDS = 10;
   const SEED_SCORE = 100;
   const COLLECTION_EFFECT_DURATION = 0.48;
+  const ROUND_DURATION_SECONDS = 90;
+  const LEVEL_NUMBER = 1;
   const PLAYER_SPEED = 260;
   const PLAYER_RENDER_MARGIN = 7;
   const PLAYER_GROUND_ACCELERATION = 1800;
@@ -24,8 +26,10 @@
   const screenTitle = document.querySelector("#screen-title");
   const screenCopy = document.querySelector("#screen-copy");
   const hud = document.querySelector(".game-hud");
-  const seedCount = document.querySelector("#seed-count");
+  const remainingSeedsCount = document.querySelector("#remaining-seeds-count");
   const scoreCount = document.querySelector("#score-count");
+  const levelCount = document.querySelector("#level-count");
+  const timerCount = document.querySelector("#timer-count");
 
   const platforms = [
     { x: 64, y: 390, width: 226 },
@@ -74,6 +78,8 @@
   let seedsCollected = 0;
   let score = 0;
   let collectionEffects = [];
+  let timeRemaining = ROUND_DURATION_SECONDS;
+  let displayedTime = -1;
   let state = "ready";
   let lastFrameTime = 0;
 
@@ -105,8 +111,12 @@
     seedsCollected = 0;
     score = 0;
     collectionEffects = [];
-    seedCount.textContent = `0 / ${TOTAL_SEEDS}`;
+    timeRemaining = ROUND_DURATION_SECONDS;
+    displayedTime = -1;
+    remainingSeedsCount.textContent = String(seeds.length);
     scoreCount.textContent = "0";
+    levelCount.textContent = String(LEVEL_NUMBER);
+    updateTimerDisplay();
     keys.clear();
     justPressed.clear();
   }
@@ -119,17 +129,28 @@
     canvas.focus();
   }
 
-  function finishGame() {
-    state = "won";
+  function finishGame(won) {
+    state = won ? "won" : "lost";
     hud.hidden = true;
-    screenTitle.textContent = "Canopy explorer!";
-    screenCopy.textContent = `You found every glowing seed and scored ${score} points!`;
+    screenTitle.textContent = won ? "Canopy explorer!" : "Time's up!";
+    screenCopy.textContent = won
+      ? `You found every glowing seed and scored ${score} points!`
+      : `You gathered ${seedsCollected} of ${TOTAL_SEEDS} seeds and scored ${score} points.`;
     startButton.textContent = "Play Again";
     startScreen.hidden = false;
     startButton.focus();
   }
 
-  function update(deltaTime) {
+  function updateTimerDisplay() {
+    const wholeSeconds = Math.ceil(timeRemaining);
+    if (wholeSeconds === displayedTime) return;
+    displayedTime = wholeSeconds;
+    const minutes = Math.floor(wholeSeconds / 60);
+    const seconds = String(wholeSeconds % 60).padStart(2, "0");
+    timerCount.textContent = `${String(minutes).padStart(2, "0")}:${seconds}`;
+  }
+
+  function update(deltaTime, elapsedTime = deltaTime) {
     player.animationTime += deltaTime;
     collectionEffects = collectionEffects.filter((effect) => {
       effect.age += deltaTime;
@@ -137,6 +158,13 @@
     });
     if (state !== "playing") {
       player.state = "idle";
+      return;
+    }
+
+    timeRemaining = Math.max(0, timeRemaining - elapsedTime);
+    updateTimerDisplay();
+    if (timeRemaining === 0) {
+      finishGame(false);
       return;
     }
 
@@ -224,7 +252,7 @@
         seeds.splice(index, 1);
         seedsCollected += 1;
         score += SEED_SCORE;
-        seedCount.textContent = `${seedsCollected} / ${TOTAL_SEEDS}`;
+        remainingSeedsCount.textContent = String(seeds.length);
         scoreCount.textContent = String(score);
         collectionEffects.push({
           x: seed.x,
@@ -232,7 +260,7 @@
           color: seedPalettes[seed.variant].seed,
           age: 0
         });
-        if (seedsCollected === TOTAL_SEEDS) finishGame();
+        if (seedsCollected === TOTAL_SEEDS) finishGame(true);
       }
     }
 
@@ -831,9 +859,10 @@
   }
 
   function frame(time) {
-    const deltaTime = Math.min((time - lastFrameTime) / 1000 || 0, 0.033);
+    const elapsedTime = Math.max((time - lastFrameTime) / 1000 || 0, 0);
+    const deltaTime = Math.min(elapsedTime, 0.033);
     lastFrameTime = time;
-    update(deltaTime);
+    update(deltaTime, elapsedTime);
     render(time);
     window.requestAnimationFrame(frame);
   }
