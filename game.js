@@ -6,8 +6,14 @@
   const GROUND_Y = 490;
   const TOTAL_FRUIT = 5;
   const PLAYER_SPEED = 260;
+  const PLAYER_RENDER_MARGIN = 7;
+  const PLAYER_GROUND_ACCELERATION = 1800;
+  const PLAYER_AIR_ACCELERATION = 900;
+  const PLAYER_GROUND_FRICTION = 2100;
+  const PLAYER_AIR_DRAG = 100;
   const PLAYER_GRAVITY = 1500;
   const PLAYER_JUMP_SPEED = 590;
+  const PLAYER_MAX_FALL_SPEED = 900;
 
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
@@ -108,16 +114,23 @@
     }
 
     const previousY = player.y;
-    player.velocityX = 0;
+    const moveLeft = keys.has("ArrowLeft") || keys.has("KeyA");
+    const moveRight = keys.has("ArrowRight") || keys.has("KeyD");
+    const moveInput = Number(moveRight) - Number(moveLeft);
 
-    if (keys.has("ArrowLeft") || keys.has("KeyA")) {
-      player.velocityX = -PLAYER_SPEED;
-      player.facing = -1;
+    if (moveInput !== 0) {
+      const acceleration = player.onGround ? PLAYER_GROUND_ACCELERATION : PLAYER_AIR_ACCELERATION;
+      player.velocityX = Math.max(
+        -PLAYER_SPEED,
+        Math.min(PLAYER_SPEED, player.velocityX + moveInput * acceleration * deltaTime)
+      );
+      player.facing = moveInput;
+    } else if (player.onGround) {
+      player.velocityX = moveTowards(player.velocityX, 0, PLAYER_GROUND_FRICTION * deltaTime);
+    } else {
+      player.velocityX = moveTowards(player.velocityX, 0, PLAYER_AIR_DRAG * deltaTime);
     }
-    if (keys.has("ArrowRight") || keys.has("KeyD")) {
-      player.velocityX = PLAYER_SPEED;
-      player.facing = 1;
-    }
+
     const jumpPressed = ["Space", "ArrowUp", "KeyW"].some((key) => justPressed.has(key));
     if (jumpPressed && player.onGround) {
       player.velocityY = -PLAYER_JUMP_SPEED;
@@ -125,10 +138,23 @@
     }
     justPressed.clear();
 
-    player.x += player.velocityX * deltaTime;
-    player.x = Math.max(0, Math.min(WIDTH - player.width, player.x));
+    const nextX = player.x + player.velocityX * deltaTime;
+    const leftBoundary = PLAYER_RENDER_MARGIN;
+    const rightBoundary = WIDTH - player.width - PLAYER_RENDER_MARGIN;
+    if (nextX < leftBoundary) {
+      player.x = leftBoundary;
+      if (player.velocityX < 0) player.velocityX = 0;
+    } else if (nextX > rightBoundary) {
+      player.x = rightBoundary;
+      if (player.velocityX > 0) player.velocityX = 0;
+    } else {
+      player.x = nextX;
+    }
     player.y += player.velocityY * deltaTime;
-    player.velocityY += PLAYER_GRAVITY * deltaTime;
+    player.velocityY = Math.min(
+      player.velocityY + PLAYER_GRAVITY * deltaTime,
+      PLAYER_MAX_FALL_SPEED
+    );
     player.onGround = false;
 
     let landingSurface = null;
@@ -160,7 +186,7 @@
     if (!player.onGround) {
       player.state = player.velocityY < 0 ? "jumping" : "falling";
     } else {
-      player.state = player.velocityX === 0 ? "idle" : "walking";
+      player.state = Math.abs(player.velocityX) < 12 ? "idle" : "walking";
     }
 
     for (const fruit of fruits) {
@@ -178,9 +204,15 @@
     if (player.y > HEIGHT) {
       player.x = 92;
       player.y = GROUND_Y - player.height;
+      player.velocityX = 0;
       player.velocityY = 0;
       player.onGround = true;
     }
+  }
+
+  function moveTowards(value, target, maxDelta) {
+    if (Math.abs(target - value) <= maxDelta) return target;
+    return value + Math.sign(target - value) * maxDelta;
   }
 
   function drawBackground(time) {
