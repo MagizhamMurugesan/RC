@@ -70,7 +70,7 @@
         { x: 551, y: 235, width: 199, slippery: true }
       ],
       seeds: [
-        { x: 122, y: 360, variant: 0 },
+        { x: 160, y: 360, variant: 0 },
         { x: 244, y: 360, variant: 1 },
         { x: 389, y: 292, variant: 2 },
         { x: 489, y: 292, variant: 0 },
@@ -133,7 +133,7 @@
         { x: 500, y: 180, width: 94 }
       ],
       seeds: [
-        { x: 92, y: 380, variant: 1 },
+        { x: 160, y: 380, variant: 1 },
         { x: 254, y: 304, variant: 3 },
         { x: 320, y: 304, variant: 0 },
         { x: 420, y: 232, variant: 2 },
@@ -613,6 +613,63 @@
     );
   }
 
+  function isPlayerTouchingSeed(seed) {
+    const nearestX = Math.max(player.x, Math.min(seed.x, player.x + player.width));
+    const nearestY = Math.max(player.y, Math.min(seed.y, player.y + player.height));
+    const offsetX = seed.x - nearestX;
+    const offsetY = seed.y - nearestY;
+    return offsetX * offsetX + offsetY * offsetY < 13 * 13;
+  }
+
+  function distanceToPlayerBoundsSquared(x, y) {
+    const nearestX = Math.max(player.x, Math.min(x, player.x + player.width));
+    const nearestY = Math.max(player.y, Math.min(y, player.y + player.height));
+    const offsetX = x - nearestX;
+    const offsetY = y - nearestY;
+    return offsetX * offsetX + offsetY * offsetY;
+  }
+
+  function isPlayerTouchingThornVine(hazard) {
+    const endX = hazard.x + Math.sin(hazardClock * 1.2 + hazard.phase) * 12;
+    const startX = hazard.x;
+    const startY = hazard.y;
+    const control1X = hazard.x - 10;
+    const control1Y = hazard.y + hazard.length * 0.35;
+    const control2X = hazard.x + 10;
+    const control2Y = hazard.y + hazard.length * 0.68;
+
+    for (let index = 0; index <= 32; index += 1) {
+      const progress = index / 32;
+      const inverse = 1 - progress;
+      const x = inverse ** 3 * startX +
+        3 * inverse ** 2 * progress * control1X +
+        3 * inverse * progress ** 2 * control2X +
+        progress ** 3 * endX;
+      const y = inverse ** 3 * startY +
+        3 * inverse ** 2 * progress * control1Y +
+        3 * inverse * progress ** 2 * control2Y +
+        progress ** 3 * (hazard.y + hazard.length);
+      if (distanceToPlayerBoundsSquared(x, y) <= 7 * 7) return true;
+    }
+
+    for (let index = 0; index < 8; index += 1) {
+      const progress = (index + 0.5) / 8;
+      const thornX = hazard.x + Math.sin(progress * Math.PI * 1.4) * 8;
+      const thornY = hazard.y + progress * hazard.length;
+      const side = index % 2 === 0 ? -1 : 1;
+      for (let sample = 0; sample <= 4; sample += 1) {
+        const fraction = sample / 4;
+        const firstEdgeX = thornX + side * 12 * fraction;
+        const firstEdgeY = thornY - 4 + 3 * fraction;
+        const secondEdgeX = thornX + side * (12 - 10 * fraction);
+        const secondEdgeY = thornY - 1 + 6 * fraction;
+        if (distanceToPlayerBoundsSquared(firstEdgeX, firstEdgeY) <= 3 * 3 ||
+          distanceToPlayerBoundsSquared(secondEdgeX, secondEdgeY) <= 3 * 3) return true;
+      }
+    }
+    return false;
+  }
+
   function updateHazards() {
     for (const hazard of hazards) {
       if (hazard.type === "thornVine") {
@@ -768,8 +825,11 @@
         }
       }
 
-      if (playerRight <= hazardX || player.x >= hazardX + hazardWidth ||
-        playerBottom <= hazardY || player.y >= hazardY + hazardHeight) continue;
+      const overlapsHazard = hazard.type === "thornVine"
+        ? isPlayerTouchingThornVine(hazard)
+        : playerRight > hazardX && player.x < hazardX + hazardWidth &&
+          playerBottom > hazardY && player.y < hazardY + hazardHeight;
+      if (!overlapsHazard) continue;
 
       hazardInvulnerability = HAZARD_INVULNERABILITY_DURATION;
       const playerCenterX = player.x + player.width / 2;
@@ -991,9 +1051,7 @@
 
     for (let index = seeds.length - 1; index >= 0; index -= 1) {
       const seed = seeds[index];
-      const centerX = player.x + player.width / 2;
-      const centerY = player.y + player.height / 2;
-      if (Math.hypot(centerX - seed.x, centerY - seed.y) < 31) {
+      if (isPlayerTouchingSeed(seed)) {
         seeds.splice(index, 1);
         seedsCollected += 1;
         score += SEED_SCORE;
