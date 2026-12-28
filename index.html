@@ -17,20 +17,26 @@
 
     <section class="game-stage" aria-label="Rainforest Canopy game">
       <canvas id="game-canvas" width="960" height="540" tabindex="0"
-        aria-label="Move the frog with the arrow keys or A and D. Jump with Space or Up. Collect the fruit.">
+        aria-label="Move the frog with the arrow keys or A and D. Jump with Space or Up. Collect glowing seeds.">
         Your browser does not support HTML5 Canvas.
       </canvas>
 
       <div class="game-hud" aria-live="polite" hidden>
-        <span class="hud-label">Fruit</span>
-        <span id="fruit-count">0 / 5</span>
+        <div class="hud-stat">
+          <span class="hud-label">Seeds</span>
+          <span id="seed-count">0 / 10</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">Score</span>
+          <span id="score-count">0</span>
+        </div>
       </div>
 
       <div class="start-screen" id="start-screen">
         <div class="start-card">
           <p class="card-kicker">Welcome to the wild</p>
           <h2 id="screen-title">Ready to explore?</h2>
-          <p id="screen-copy">Hop through the canopy and gather five juicy fruits.</p>
+          <p id="screen-copy">Leap through the canopy and gather ten glowing seeds.</p>
           <p class="controls-copy">Move: <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>
             <span aria-hidden="true"> · </span> Jump: <kbd>Space</kbd> or <kbd>↑</kbd></p>
           <button id="start-button" type="button">Start Game</button>

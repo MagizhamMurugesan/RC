@@ -4,7 +4,9 @@
   const WIDTH = 960;
   const HEIGHT = 540;
   const GROUND_Y = 490;
-  const TOTAL_FRUIT = 5;
+  const TOTAL_SEEDS = 10;
+  const SEED_SCORE = 100;
+  const COLLECTION_EFFECT_DURATION = 0.48;
   const PLAYER_SPEED = 260;
   const PLAYER_RENDER_MARGIN = 7;
   const PLAYER_GROUND_ACCELERATION = 1800;
@@ -22,7 +24,8 @@
   const screenTitle = document.querySelector("#screen-title");
   const screenCopy = document.querySelector("#screen-copy");
   const hud = document.querySelector(".game-hud");
-  const fruitCount = document.querySelector("#fruit-count");
+  const seedCount = document.querySelector("#seed-count");
+  const scoreCount = document.querySelector("#score-count");
 
   const platforms = [
     { x: 64, y: 390, width: 226 },
@@ -32,12 +35,24 @@
     { x: 551, y: 235, width: 199 }
   ];
 
-  const fruitStartPositions = [
-    { x: 158, y: GROUND_Y - 28 },
-    { x: 263, y: 356 },
-    { x: 442, y: 288 },
-    { x: 308, y: 218 },
-    { x: 648, y: 201 }
+  const seedStartPositions = [
+    { x: 122, y: 360, variant: 0 },
+    { x: 244, y: 360, variant: 1 },
+    { x: 389, y: 292, variant: 2 },
+    { x: 489, y: 292, variant: 0 },
+    { x: 666, y: 360, variant: 1 },
+    { x: 838, y: 360, variant: 2 },
+    { x: 251, y: 222, variant: 3 },
+    { x: 361, y: 222, variant: 0 },
+    { x: 601, y: 205, variant: 2 },
+    { x: 702, y: 205, variant: 1 }
+  ];
+
+  const seedPalettes = [
+    { seed: "#c4f178", glow: "rgba(191, 255, 129, 0.36)", vein: "#f1ffc1" },
+    { seed: "#ffe38a", glow: "rgba(255, 223, 115, 0.4)", vein: "#fff4be" },
+    { seed: "#8cf0d7", glow: "rgba(101, 249, 213, 0.38)", vein: "#d2fff1" },
+    { seed: "#ffc995", glow: "rgba(255, 168, 113, 0.38)", vein: "#fff0c4" }
   ];
 
   const player = {
@@ -55,8 +70,10 @@
 
   const keys = new Set();
   const justPressed = new Set();
-  let fruits = [];
-  let collected = 0;
+  let seeds = [];
+  let seedsCollected = 0;
+  let score = 0;
+  let collectionEffects = [];
   let state = "ready";
   let lastFrameTime = 0;
 
@@ -81,9 +98,15 @@
     player.facing = 1;
     player.state = "idle";
     player.animationTime = 0;
-    fruits = fruitStartPositions.map((fruit) => ({ ...fruit, collected: false }));
-    collected = 0;
-    fruitCount.textContent = `0 / ${TOTAL_FRUIT}`;
+    seeds = seedStartPositions.map((seed, index) => ({
+      ...seed,
+      phase: index * 1.7
+    }));
+    seedsCollected = 0;
+    score = 0;
+    collectionEffects = [];
+    seedCount.textContent = `0 / ${TOTAL_SEEDS}`;
+    scoreCount.textContent = "0";
     keys.clear();
     justPressed.clear();
   }
@@ -100,7 +123,7 @@
     state = "won";
     hud.hidden = true;
     screenTitle.textContent = "Canopy explorer!";
-    screenCopy.textContent = "You found every fruit. The rainforest says thank you!";
+    screenCopy.textContent = `You found every glowing seed and scored ${score} points!`;
     startButton.textContent = "Play Again";
     startScreen.hidden = false;
     startButton.focus();
@@ -108,6 +131,10 @@
 
   function update(deltaTime) {
     player.animationTime += deltaTime;
+    collectionEffects = collectionEffects.filter((effect) => {
+      effect.age += deltaTime;
+      return effect.age < COLLECTION_EFFECT_DURATION;
+    });
     if (state !== "playing") {
       player.state = "idle";
       return;
@@ -189,15 +216,23 @@
       player.state = Math.abs(player.velocityX) < 12 ? "idle" : "walking";
     }
 
-    for (const fruit of fruits) {
-      if (fruit.collected) continue;
+    for (let index = seeds.length - 1; index >= 0; index -= 1) {
+      const seed = seeds[index];
       const centerX = player.x + player.width / 2;
       const centerY = player.y + player.height / 2;
-      if (Math.hypot(centerX - fruit.x, centerY - fruit.y) < 33) {
-        fruit.collected = true;
-        collected += 1;
-        fruitCount.textContent = `${collected} / ${TOTAL_FRUIT}`;
-        if (collected === TOTAL_FRUIT) finishGame();
+      if (Math.hypot(centerX - seed.x, centerY - seed.y) < 31) {
+        seeds.splice(index, 1);
+        seedsCollected += 1;
+        score += SEED_SCORE;
+        seedCount.textContent = `${seedsCollected} / ${TOTAL_SEEDS}`;
+        scoreCount.textContent = String(score);
+        collectionEffects.push({
+          x: seed.x,
+          y: seed.y,
+          color: seedPalettes[seed.variant].seed,
+          age: 0
+        });
+        if (seedsCollected === TOTAL_SEEDS) finishGame();
       }
     }
 
@@ -579,35 +614,72 @@
     context.closePath();
   }
 
-  function drawFruit(fruit, time) {
-    if (fruit.collected) return;
-    const bob = Math.sin(time * 0.004 + fruit.x) * 4;
-    const y = fruit.y + bob;
+  function drawSeed(seed, time) {
+    const palette = seedPalettes[seed.variant];
+    const bob = Math.sin(time * 0.003 + seed.phase) * 3;
+    const pulse = 1 + Math.sin(time * 0.006 + seed.phase) * 0.12;
     context.save();
-    context.translate(fruit.x, y);
-    context.fillStyle = "rgba(255, 237, 139, 0.17)";
+    context.translate(seed.x, seed.y + bob);
+    context.rotate(Math.sin(time * 0.002 + seed.phase) * 0.14);
+
+    const glow = context.createRadialGradient(0, 0, 2, 0, 0, 24 * pulse);
+    glow.addColorStop(0, palette.glow);
+    glow.addColorStop(1, "rgba(255, 255, 220, 0)");
+    context.fillStyle = glow;
     context.beginPath();
-    context.arc(0, 0, 19, 0, Math.PI * 2);
+    context.arc(0, 0, 24 * pulse, 0, Math.PI * 2);
     context.fill();
-    context.fillStyle = "#ef8d42";
+
+    context.fillStyle = palette.seed;
     context.beginPath();
-    context.arc(0, 2, 10, 0, Math.PI * 2);
+    context.moveTo(0, -10);
+    context.bezierCurveTo(12, -4, 10, 8, 0, 11);
+    context.bezierCurveTo(-10, 8, -12, -4, 0, -10);
     context.fill();
-    context.fillStyle = "#f5b74d";
+    context.strokeStyle = palette.vein;
+    context.lineWidth = 1.5;
     context.beginPath();
-    context.arc(-3, -1, 4, 0, Math.PI * 2);
-    context.fill();
-    context.strokeStyle = "#476b39";
-    context.lineWidth = 3;
-    context.beginPath();
-    context.moveTo(0, -7);
-    context.lineTo(2, -13);
+    context.moveTo(0, 7);
+    context.quadraticCurveTo(1, 0, 0, -7);
     context.stroke();
-    context.fillStyle = "#8ab45b";
+
+    context.fillStyle = "#8dc66a";
     context.beginPath();
-    context.ellipse(7, -11, 6, 3, -0.5, 0, Math.PI * 2);
+    context.ellipse(6, -10, 5, 2.5, -0.45, 0, Math.PI * 2);
     context.fill();
     context.restore();
+  }
+
+  function drawCollectionEffects() {
+    for (const effect of collectionEffects) {
+      const progress = effect.age / COLLECTION_EFFECT_DURATION;
+      const alpha = 1 - progress;
+      const radius = 10 + progress * 27;
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = effect.color;
+      context.lineWidth = 3 * alpha;
+      context.beginPath();
+      context.arc(effect.x, effect.y, radius, 0, Math.PI * 2);
+      context.stroke();
+
+      for (let index = 0; index < 6; index += 1) {
+        const angle = index * Math.PI / 3 + progress * 0.8;
+        const sparkleDistance = 8 + progress * 26;
+        const sparkleX = effect.x + Math.cos(angle) * sparkleDistance;
+        const sparkleY = effect.y + Math.sin(angle) * sparkleDistance;
+        context.fillStyle = "#fff7bf";
+        context.beginPath();
+        context.arc(sparkleX, sparkleY, 2.5 * alpha, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      context.fillStyle = "#fff7bf";
+      context.font = "bold 15px Trebuchet MS, sans-serif";
+      context.textAlign = "center";
+      context.fillText(`+${SEED_SCORE}`, effect.x, effect.y - 20 - progress * 16);
+      context.restore();
+    }
   }
 
   function drawPlayer() {
@@ -753,8 +825,9 @@
   function render(time) {
     drawBackground(time);
     drawPlatforms();
-    for (const fruit of fruits) drawFruit(fruit, time);
+    for (const seed of seeds) drawSeed(seed, time);
     drawPlayer();
+    drawCollectionEffects();
   }
 
   function frame(time) {
