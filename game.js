@@ -10,6 +10,15 @@
   const CAMERA_BASE_SCALE = 0.985;
   const ROUND_DURATION_SECONDS = 90;
   const LEVEL_NUMBER = 1;
+  const TUTORIAL_TIP_DURATION = 1.2;
+  const TUTORIAL_TIPS = [
+    "Move: use \u2190/\u2192 or A/D to walk along the forest floor.",
+    "Jump: press Space or \u2191 to hop up onto the low branch.",
+    "Land: steer above a branch and let gravity carry you down safely.",
+    "Collect: touch a glowing seed to add 100 points to your score.",
+    "Great! The next boughs are farther apart. Build speed, then jump and steer in mid-air."
+  ];
+  const PLAYER_START_X = 92;
   const PLAYER_SPEED = 260;
   const PLAYER_RENDER_MARGIN = 7;
   const PLAYER_GROUND_ACCELERATION = 1800;
@@ -26,7 +35,8 @@
   const startButton = document.querySelector("#start-button");
   const screenTitle = document.querySelector("#screen-title");
   const screenCopy = document.querySelector("#screen-copy");
-  const hud = document.querySelector(".game-hud");
+  const gameToolbar = document.querySelector("#game-toolbar");
+  const tutorialTip = document.querySelector("#tutorial-tip");
   const remainingSeedsCount = document.querySelector("#remaining-seeds-count");
   const scoreCount = document.querySelector("#score-count");
   const levelCount = document.querySelector("#level-count");
@@ -61,7 +71,7 @@
   ];
 
   const player = {
-    x: 92,
+    x: PLAYER_START_X,
     y: GROUND_Y - 42,
     width: 38,
     height: 42,
@@ -83,6 +93,11 @@
   let displayedTime = -1;
   let state = "ready";
   let lastFrameTime = 0;
+  let tutorialStep = 0;
+  let tutorialStepElapsed = 0;
+  let tutorialHasMoved = false;
+  let tutorialHasJumped = false;
+  let tutorialHasLanded = false;
   let cameraScale = CAMERA_BASE_SCALE;
   let cameraStartScale = CAMERA_BASE_SCALE;
   let cameraTargetScale = CAMERA_BASE_SCALE;
@@ -102,7 +117,7 @@
   }
 
   function resetGame() {
-    player.x = 92;
+    player.x = PLAYER_START_X;
     player.y = GROUND_Y - player.height;
     player.velocityX = 0;
     player.velocityY = 0;
@@ -119,6 +134,12 @@
     collectionEffects = [];
     timeRemaining = ROUND_DURATION_SECONDS;
     displayedTime = -1;
+    tutorialStep = 0;
+    tutorialStepElapsed = 0;
+    tutorialHasMoved = false;
+    tutorialHasJumped = false;
+    tutorialHasLanded = false;
+    tutorialTip.textContent = TUTORIAL_TIPS[0];
     remainingSeedsCount.textContent = String(seeds.length);
     scoreCount.textContent = "0";
     levelCount.textContent = String(LEVEL_NUMBER);
@@ -132,14 +153,14 @@
     state = "playing";
     transitionCamera(0.972, 0.55);
     startScreen.hidden = true;
-    hud.hidden = false;
+    gameToolbar.hidden = false;
     canvas.focus();
   }
 
   function finishGame(won) {
     state = won ? "won" : "lost";
     transitionCamera(0.965, 0.35);
-    hud.hidden = true;
+    gameToolbar.hidden = true;
     screenTitle.textContent = won ? "Canopy explorer!" : "Time's up!";
     screenCopy.textContent = won
       ? `You found every glowing seed and scored ${score} points!`
@@ -156,6 +177,34 @@
     const minutes = Math.floor(wholeSeconds / 60);
     const seconds = String(wholeSeconds % 60).padStart(2, "0");
     timerCount.textContent = `${String(minutes).padStart(2, "0")}:${seconds}`;
+  }
+
+  function updateTutorial(deltaTime) {
+    let stepComplete;
+    switch (tutorialStep) {
+      case 0:
+        stepComplete = tutorialHasMoved;
+        break;
+      case 1:
+        stepComplete = tutorialHasJumped;
+        break;
+      case 2:
+        stepComplete = tutorialHasLanded;
+        break;
+      case 3:
+        stepComplete = seedsCollected > 0;
+        break;
+      default:
+        return;
+    }
+    if (!stepComplete) return;
+
+    tutorialStepElapsed += deltaTime;
+    if (tutorialStepElapsed < TUTORIAL_TIP_DURATION) return;
+
+    tutorialStep += 1;
+    tutorialStepElapsed = 0;
+    tutorialTip.textContent = TUTORIAL_TIPS[tutorialStep];
   }
 
   function update(deltaTime, elapsedTime = deltaTime) {
@@ -199,6 +248,7 @@
     if (jumpPressed && player.onGround) {
       player.velocityY = -PLAYER_JUMP_SPEED;
       player.onGround = false;
+      tutorialHasJumped = true;
     }
     justPressed.clear();
 
@@ -214,6 +264,7 @@
     } else {
       player.x = nextX;
     }
+    if (Math.abs(player.x - PLAYER_START_X) >= 48) tutorialHasMoved = true;
     player.y += player.velocityY * deltaTime;
     player.velocityY = Math.min(
       player.velocityY + PLAYER_GRAVITY * deltaTime,
@@ -245,6 +296,7 @@
       player.y = landingSurface - player.height;
       player.velocityY = 0;
       player.onGround = true;
+      if (landingSurface < GROUND_Y) tutorialHasLanded = true;
     }
 
     if (!player.onGround) {
@@ -273,9 +325,10 @@
         if (seedsCollected === TOTAL_SEEDS) finishGame(true);
       }
     }
+    updateTutorial(deltaTime);
 
     if (player.y > HEIGHT) {
-      player.x = 92;
+      player.x = PLAYER_START_X;
       player.y = GROUND_Y - player.height;
       player.velocityX = 0;
       player.velocityY = 0;

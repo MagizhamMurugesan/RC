@@ -69,9 +69,33 @@ canvas {
   outline: none;
 }
 
+.game-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -8px 0 11px;
+}
+
+.game-toolbar[hidden] {
+  display: none;
+}
+
+.tutorial-tip {
+  flex: 1;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid #d4d986;
+  border-radius: 0 9px 9px 0;
+  background: rgba(36, 83, 61, 0.55);
+  color: #f4f3d5;
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+
 .game-hud {
+  flex: none;
   width: fit-content;
-  margin: -8px 0 11px auto;
   display: flex;
   align-items: center;
   padding: 8px 10px;
@@ -120,8 +144,7 @@ canvas {
   background: linear-gradient(90deg, rgba(11, 39, 34, 0.47), rgba(11, 39, 34, 0.12), rgba(11, 39, 34, 0.42));
 }
 
-.start-screen[hidden],
-.game-hud[hidden] {
+.start-screen[hidden] {
   display: none;
 }
 
@@ -238,9 +261,20 @@ button:focus-visible {
     font-size: 0.9rem;
   }
 
+  .game-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    margin: -5px 0 8px;
+  }
+
+  .tutorial-tip {
+    padding: 7px 10px;
+    font-size: 0.72rem;
+  }
+
   .game-hud {
-    margin-top: -5px;
-    margin-bottom: 8px;
+    margin: 0 auto;
     padding: 6px 5px;
     font-size: 0.76rem;
   }
