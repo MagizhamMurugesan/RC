@@ -14,18 +14,22 @@
     "Jump: press Space or \u2191 to hop up onto the low branch.",
     "Land: steer above a branch and let gravity carry you down safely.",
     "Collect: touch a glowing seed. Each is worth 100 points.",
-    "Level 1 goal: collect all 10 seeds, then reach the lower-right branch. Higher gaps widen, so build speed and steer mid-air."
+    "Level 1 goal: collect all 10 seeds, then reach the lower-right branch. Watch for falling branches, thorny vines, and slick leaves."
   ];
   const PLAYER_START_X = 92;
   const PLAYER_SPEED = 260;
   const PLAYER_RENDER_MARGIN = 7;
   const PLAYER_GROUND_ACCELERATION = 1800;
+  const PLAYER_SLIPPERY_ACCELERATION = 1450;
   const PLAYER_AIR_ACCELERATION = 900;
   const PLAYER_GROUND_FRICTION = 2100;
+  const PLAYER_SLIPPERY_FRICTION = 700;
   const PLAYER_AIR_DRAG = 100;
   const PLAYER_GRAVITY = 1500;
   const PLAYER_JUMP_SPEED = 590;
   const PLAYER_MAX_FALL_SPEED = 900;
+  const HAZARD_INVULNERABILITY_DURATION = 1.05;
+  const HAZARD_FEEDBACK_DURATION = 0.8;
 
   const canvas = document.querySelector("#game-canvas");
   const context = canvas.getContext("2d");
@@ -51,7 +55,7 @@
         { x: 342, y: 322, width: 198 },
         { x: 613, y: 390, width: 283 },
         { x: 204, y: 252, width: 204 },
-        { x: 551, y: 235, width: 199 }
+        { x: 551, y: 235, width: 199, slippery: true }
       ],
       seeds: [
         { x: 122, y: 360, variant: 0 },
@@ -65,6 +69,29 @@
         { x: 601, y: 205, variant: 2 },
         { x: 702, y: 205, variant: 1 }
       ],
+      hazards: [
+        {
+          type: "fallingBranch",
+          x: 714,
+          width: 76,
+          height: 14,
+          startY: 66,
+          impactY: 376,
+          warningDuration: 1.35,
+          fallDuration: 0.78,
+          restDuration: 0.45,
+          cycleDuration: 8.5
+        },
+        {
+          type: "thornVine",
+          baseX: 460,
+          y: 102,
+          length: 200,
+          swing: 74,
+          speed: 0.62,
+          phase: 0.4
+        }
+      ],
       finalPlatformIndex: 2,
       instruction: TUTORIAL_TIPS[TUTORIAL_TIPS.length - 1],
       timeLimit: LEVEL_DURATION_SECONDS
@@ -74,7 +101,7 @@
         { x: 44, y: 410, width: 176 },
         { x: 272, y: 365, width: 165 },
         { x: 500, y: 315, width: 160 },
-        { x: 724, y: 270, width: 166 },
+        { x: 724, y: 270, width: 166, slippery: true },
         { x: 472, y: 220, width: 170 }
       ],
       seeds: [
@@ -89,8 +116,31 @@
         { x: 512, y: 190, variant: 1 },
         { x: 610, y: 190, variant: 3 }
       ],
+      hazards: [
+        {
+          type: "fallingBranch",
+          x: 566,
+          width: 72,
+          height: 14,
+          startY: 62,
+          impactY: 301,
+          warningDuration: 1.35,
+          fallDuration: 0.72,
+          restDuration: 0.45,
+          cycleDuration: 8
+        },
+        {
+          type: "thornVine",
+          baseX: 708,
+          y: 92,
+          length: 168,
+          swing: 66,
+          speed: 0.72,
+          phase: 1.1
+        }
+      ],
       finalPlatformIndex: 4,
-      instruction: "Level 2: collect all 10 seeds, then reach the highest branch.",
+      instruction: "Level 2: collect all 10 seeds, reach the highest branch, and watch for falling branches, thorny vines, and slick leaves.",
       timeLimit: LEVEL_DURATION_SECONDS
     }
   ];
@@ -124,6 +174,11 @@
   let seedStartPositions = activeLevel.seeds;
   let totalSeeds = activeLevel.seeds.length;
   let seeds = [];
+  let hazards = [];
+  let hazardClock = 0;
+  let hazardInvulnerability = 0;
+  let hazardFeedbackEffects = [];
+  let playerOnSlipperyPlatform = false;
   let seedsCollected = 0;
   let score = 0;
   let collectionEffects = [];
@@ -171,6 +226,16 @@
       ...seed,
       phase: index * 1.7
     }));
+    hazards = activeLevel.hazards.map((hazard) => ({
+      ...hazard,
+      x: hazard.x === undefined ? hazard.baseX : hazard.x,
+      state: "warning",
+      y: hazard.startY === undefined ? hazard.y : hazard.startY
+    }));
+    hazardClock = 0;
+    hazardInvulnerability = 0;
+    hazardFeedbackEffects = [];
+    playerOnSlipperyPlatform = false;
     seedsCollected = 0;
     score = 0;
     collectionEffects = [];
@@ -245,6 +310,94 @@
       player.x < platform.x + platform.width;
   }
 
+  function isPlayerOnSlipperyPlatform() {
+    return platforms.some((platform) =>
+      platform.slippery &&
+      Math.abs(player.y + player.height - platform.y) < 0.5 &&
+      player.x + player.width > platform.x &&
+      player.x < platform.x + platform.width
+    );
+  }
+
+  function updateHazards() {
+    for (const hazard of hazards) {
+      if (hazard.type === "thornVine") {
+        hazard.x = hazard.baseX + Math.sin(hazardClock * hazard.speed + hazard.phase) * hazard.swing;
+        continue;
+      }
+
+      const cycleTime = hazardClock % hazard.cycleDuration;
+      const fallingStart = hazard.warningDuration;
+      const restingStart = fallingStart + hazard.fallDuration;
+      const inactiveStart = restingStart + hazard.restDuration;
+      if (cycleTime < fallingStart) {
+        hazard.state = "warning";
+        hazard.y = hazard.startY;
+      } else if (cycleTime < restingStart) {
+        hazard.state = "falling";
+        const progress = (cycleTime - fallingStart) / hazard.fallDuration;
+        const easedProgress = progress * progress;
+        hazard.y = hazard.startY + (hazard.impactY - hazard.startY) * easedProgress;
+      } else if (cycleTime < inactiveStart) {
+        hazard.state = "resting";
+        hazard.y = hazard.impactY;
+      } else {
+        hazard.state = "inactive";
+        hazard.y = hazard.impactY;
+      }
+    }
+  }
+
+  function handleHazardCollisions() {
+    if (hazardInvulnerability > 0) return;
+
+    const playerRight = player.x + player.width;
+    const playerBottom = player.y + player.height;
+    for (const hazard of hazards) {
+      let hazardX;
+      let hazardY;
+      let hazardWidth;
+      let hazardHeight;
+      let message;
+      if (hazard.type === "fallingBranch") {
+        if (hazard.state !== "falling" && hazard.state !== "resting") continue;
+        hazardX = hazard.x;
+        hazardY = hazard.y;
+        hazardWidth = hazard.width;
+        hazardHeight = hazard.height;
+        message = "BRANCH!";
+      } else {
+        hazardX = hazard.x - 17;
+        hazardY = hazard.y;
+        hazardWidth = 34;
+        hazardHeight = hazard.length;
+        message = "THORNS!";
+      }
+
+      if (playerRight <= hazardX || player.x >= hazardX + hazardWidth ||
+        playerBottom <= hazardY || player.y >= hazardY + hazardHeight) continue;
+
+      hazardInvulnerability = HAZARD_INVULNERABILITY_DURATION;
+      const playerCenterX = player.x + player.width / 2;
+      const hazardCenterX = hazardX + hazardWidth / 2;
+      const knockbackDirection = Math.sign(playerCenterX - hazardCenterX) || -player.facing;
+      player.velocityX = knockbackDirection * 210;
+      player.velocityY = -255;
+      player.onGround = false;
+      player.state = "jumping";
+      hazardFeedbackEffects.push({
+        x: playerCenterX,
+        y: player.y,
+        label: message,
+        color: "#ffd17d",
+        impact: true,
+        age: 0
+      });
+      cameraPulse = Math.max(cameraPulse, 0.018);
+      return;
+    }
+  }
+
   function updateTimerDisplay() {
     const wholeSeconds = Math.ceil(timeRemaining);
     if (wholeSeconds === displayedTime) return;
@@ -289,6 +442,10 @@
       effect.age += deltaTime;
       return effect.age < COLLECTION_EFFECT_DURATION;
     });
+    hazardFeedbackEffects = hazardFeedbackEffects.filter((effect) => {
+      effect.age += deltaTime;
+      return effect.age < HAZARD_FEEDBACK_DURATION;
+    });
     if (state !== "playing") {
       player.state = "idle";
       return;
@@ -301,20 +458,28 @@
       return;
     }
 
+    hazardClock += deltaTime;
+    hazardInvulnerability = Math.max(0, hazardInvulnerability - deltaTime);
+    updateHazards();
+
     const previousY = player.y;
     const moveLeft = keys.has("ArrowLeft") || keys.has("KeyA");
     const moveRight = keys.has("ArrowRight") || keys.has("KeyD");
     const moveInput = Number(moveRight) - Number(moveLeft);
+    const onSlipperyPlatform = player.onGround && isPlayerOnSlipperyPlatform();
 
     if (moveInput !== 0) {
-      const acceleration = player.onGround ? PLAYER_GROUND_ACCELERATION : PLAYER_AIR_ACCELERATION;
+      const acceleration = player.onGround
+        ? (onSlipperyPlatform ? PLAYER_SLIPPERY_ACCELERATION : PLAYER_GROUND_ACCELERATION)
+        : PLAYER_AIR_ACCELERATION;
       player.velocityX = Math.max(
         -PLAYER_SPEED,
         Math.min(PLAYER_SPEED, player.velocityX + moveInput * acceleration * deltaTime)
       );
       player.facing = moveInput;
     } else if (player.onGround) {
-      player.velocityX = moveTowards(player.velocityX, 0, PLAYER_GROUND_FRICTION * deltaTime);
+      const friction = onSlipperyPlatform ? PLAYER_SLIPPERY_FRICTION : PLAYER_GROUND_FRICTION;
+      player.velocityX = moveTowards(player.velocityX, 0, friction * deltaTime);
     } else {
       player.velocityX = moveTowards(player.velocityX, 0, PLAYER_AIR_DRAG * deltaTime);
     }
@@ -379,6 +544,20 @@
     } else {
       player.state = Math.abs(player.velocityX) < 12 ? "idle" : "walking";
     }
+
+    handleHazardCollisions();
+    const onSlipperyPlatformNow = player.onGround && isPlayerOnSlipperyPlatform();
+    if (onSlipperyPlatformNow && !playerOnSlipperyPlatform) {
+      hazardFeedbackEffects.push({
+        x: player.x + player.width / 2,
+        y: player.y - 4,
+        label: "SLIPPERY!",
+        color: "#c4fff0",
+        impact: false,
+        age: 0
+      });
+    }
+    playerOnSlipperyPlatform = onSlipperyPlatformNow;
 
     for (let index = seeds.length - 1; index >= 0; index -= 1) {
       const seed = seeds[index];
@@ -701,7 +880,125 @@
     }
   }
 
-  function drawPlatforms() {
+  function drawHazardWarningIcon(x, y, time) {
+    context.save();
+    context.globalAlpha = 0.72 + Math.sin(time * 0.008) * 0.18;
+    context.fillStyle = "#f0b85b";
+    context.strokeStyle = "#fff0b4";
+    context.lineWidth = 1.5;
+    context.beginPath();
+    context.moveTo(x - 10, y);
+    context.lineTo(x + 10, y);
+    context.lineTo(x, y - 18);
+    context.closePath();
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#493b28";
+    context.font = "bold 12px Trebuchet MS, sans-serif";
+    context.textAlign = "center";
+    context.fillText("!", x, y - 4);
+    context.restore();
+  }
+
+  function drawHazards(time) {
+    for (const hazard of hazards) {
+      if (hazard.type === "fallingBranch") {
+        if (hazard.state === "warning") {
+          context.save();
+          context.globalAlpha = 0.38 + Math.sin(time * 0.01) * 0.12;
+          context.strokeStyle = "#ffd276";
+          context.lineWidth = 2;
+          context.setLineDash([6, 5]);
+          context.beginPath();
+          context.moveTo(hazard.x + hazard.width / 2, hazard.startY + hazard.height);
+          context.lineTo(hazard.x + hazard.width / 2, hazard.impactY);
+          context.stroke();
+          context.setLineDash([]);
+          context.strokeRect(hazard.x - 5, hazard.impactY - 2, hazard.width + 10, hazard.height + 8);
+          context.restore();
+          drawHazardWarningIcon(hazard.x + hazard.width / 2, hazard.impactY - 6, time);
+        } else if (hazard.state === "falling" || hazard.state === "resting") {
+          context.save();
+          if (hazard.state === "falling") {
+            context.strokeStyle = "rgba(255, 221, 148, 0.6)";
+            context.lineWidth = 3;
+            context.beginPath();
+            context.moveTo(hazard.x + 11, hazard.y - 22);
+            context.lineTo(hazard.x + 11, hazard.y - 7);
+            context.moveTo(hazard.x + hazard.width - 11, hazard.y - 28);
+            context.lineTo(hazard.x + hazard.width - 11, hazard.y - 11);
+            context.stroke();
+          }
+          context.translate(hazard.x, hazard.y);
+          context.rotate(hazard.state === "falling" ? Math.sin(hazardClock * 12) * 0.035 : 0);
+          context.fillStyle = "#705438";
+          roundedRect(0, 1, hazard.width, hazard.height, 6);
+          context.fill();
+          context.strokeStyle = "#c09a5b";
+          context.lineWidth = 2;
+          context.beginPath();
+          context.moveTo(8, 5);
+          context.quadraticCurveTo(hazard.width * 0.45, 9, hazard.width - 7, 5);
+          context.stroke();
+          drawBroadLeaf(14, 3, 23, 9, -0.48, "#76a654");
+          drawBroadLeaf(hazard.width - 9, 5, 21, 8, Math.PI + 0.42, "#547f49");
+          context.restore();
+        }
+      } else {
+        const vineEndX = hazard.x + Math.sin(hazardClock * 1.2 + hazard.phase) * 12;
+        context.save();
+        context.strokeStyle = "rgba(244, 179, 92, 0.28)";
+        context.lineWidth = 13;
+        context.lineCap = "round";
+        context.beginPath();
+        context.moveTo(hazard.x, hazard.y);
+        context.bezierCurveTo(
+          hazard.x - 10, hazard.y + hazard.length * 0.35,
+          hazard.x + 10, hazard.y + hazard.length * 0.68,
+          vineEndX, hazard.y + hazard.length
+        );
+        context.stroke();
+        context.strokeStyle = "#315c38";
+        context.lineWidth = 5;
+        context.beginPath();
+        context.moveTo(hazard.x, hazard.y);
+        context.bezierCurveTo(
+          hazard.x - 10, hazard.y + hazard.length * 0.35,
+          hazard.x + 10, hazard.y + hazard.length * 0.68,
+          vineEndX, hazard.y + hazard.length
+        );
+        context.stroke();
+        context.strokeStyle = "#85a94d";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(hazard.x - 1, hazard.y + 4);
+        context.bezierCurveTo(
+          hazard.x - 11, hazard.y + hazard.length * 0.35,
+          hazard.x + 9, hazard.y + hazard.length * 0.68,
+          vineEndX - 1, hazard.y + hazard.length - 3
+        );
+        context.stroke();
+
+        for (let index = 0; index < 8; index += 1) {
+          const progress = (index + 0.5) / 8;
+          const thornX = hazard.x + Math.sin(progress * Math.PI * 1.4) * 8;
+          const thornY = hazard.y + progress * hazard.length;
+          const side = index % 2 === 0 ? -1 : 1;
+          context.fillStyle = "#d7b66b";
+          context.beginPath();
+          context.moveTo(thornX, thornY - 4);
+          context.lineTo(thornX + side * 12, thornY - 1);
+          context.lineTo(thornX + side * 2, thornY + 5);
+          context.closePath();
+          context.fill();
+        }
+        context.restore();
+        drawHazardWarningIcon(hazard.x + 23, hazard.y + 17, time);
+      }
+    }
+  }
+
+  function drawPlatforms(time) {
     for (let index = 0; index < platforms.length; index += 1) {
       const platform = platforms[index];
       const leafColor = index % 2 ? "#6f9a54" : "#82a75b";
@@ -749,8 +1046,22 @@
       context.quadraticCurveTo(platform.x + platform.width * 0.5, platform.y + 13, platform.x + platform.width - 13, platform.y + 5);
       context.stroke();
 
+      if (platform.slippery) {
+        context.save();
+        context.strokeStyle = "rgba(206, 255, 237, 0.72)";
+        context.lineWidth = 2;
+        for (let x = platform.x + 28; x < platform.x + platform.width - 15; x += 38) {
+          context.beginPath();
+          context.moveTo(x, platform.y + 3);
+          context.quadraticCurveTo(x + 9, platform.y - 1, x + 19, platform.y + 3);
+          context.stroke();
+        }
+        context.restore();
+        drawHazardWarningIcon(platform.x + platform.width / 2, platform.y - 7, time);
+      }
+
       if (index === activeLevel.finalPlatformIndex) {
-        const markerX = platform.x + platform.width / 2;
+        const markerX = platform.x + platform.width * 0.62;
         context.strokeStyle = "#f4e49a";
         context.lineWidth = 2;
         context.beginPath();
@@ -884,6 +1195,29 @@
     }
   }
 
+  function drawHazardFeedbackEffects() {
+    for (const effect of hazardFeedbackEffects) {
+      const progress = effect.age / HAZARD_FEEDBACK_DURATION;
+      const alpha = 1 - progress;
+      context.save();
+      context.globalAlpha = alpha;
+      if (effect.impact) {
+        context.strokeStyle = effect.color;
+        context.lineWidth = 3 * alpha;
+        context.beginPath();
+        context.arc(effect.x, effect.y + 15, 13 + progress * 19, 0, Math.PI * 2);
+        context.stroke();
+      }
+      context.fillStyle = effect.color;
+      context.font = "bold 14px Trebuchet MS, sans-serif";
+      context.textAlign = "center";
+      context.shadowColor = "rgba(17, 47, 33, 0.8)";
+      context.shadowBlur = 5;
+      context.fillText(effect.label, effect.x, effect.y - 12 - progress * 20);
+      context.restore();
+    }
+  }
+
   function drawPlayer() {
     const centerX = player.x + player.width / 2;
     const centerY = player.y + player.height / 2;
@@ -920,6 +1254,14 @@
     context.save();
     context.translate(centerX, centerY + bob);
     context.scale(player.facing, 1);
+
+    if (hazardInvulnerability > 0 && Math.floor(time * 18) % 2 === 0) {
+      context.strokeStyle = "rgba(255, 197, 113, 0.88)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.ellipse(0, 1, 25, 27, 0, 0, Math.PI * 2);
+      context.stroke();
+    }
 
     context.fillStyle = "rgba(17, 47, 33, 0.25)";
     context.beginPath();
@@ -1034,10 +1376,12 @@
     context.translate(-WIDTH / 2, -HEIGHT / 2);
 
     drawBackground(time);
-    drawPlatforms();
+    drawPlatforms(time);
     for (const seed of seeds) drawSeed(seed, time);
+    drawHazards(time);
     drawPlayer();
     drawCollectionEffects();
+    drawHazardFeedbackEffects();
     context.restore();
   }
 
