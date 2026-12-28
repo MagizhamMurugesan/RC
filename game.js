@@ -4,19 +4,17 @@
   const WIDTH = 960;
   const HEIGHT = 540;
   const GROUND_Y = 490;
-  const TOTAL_SEEDS = 10;
   const SEED_SCORE = 100;
   const COLLECTION_EFFECT_DURATION = 0.48;
   const CAMERA_BASE_SCALE = 0.985;
-  const ROUND_DURATION_SECONDS = 90;
-  const LEVEL_NUMBER = 1;
+  const LEVEL_DURATION_SECONDS = 90;
   const TUTORIAL_TIP_DURATION = 1.2;
   const TUTORIAL_TIPS = [
     "Move: use \u2190/\u2192 or A/D to walk along the forest floor.",
     "Jump: press Space or \u2191 to hop up onto the low branch.",
     "Land: steer above a branch and let gravity carry you down safely.",
-    "Collect: touch a glowing seed to add 100 points to your score.",
-    "Great! The next boughs are farther apart. Build speed, then jump and steer in mid-air."
+    "Collect: touch a glowing seed. Each is worth 100 points.",
+    "Level 1 goal: collect all 10 seeds, then reach the lower-right branch. Higher gaps widen, so build speed and steer mid-air."
   ];
   const PLAYER_START_X = 92;
   const PLAYER_SPEED = 260;
@@ -35,6 +33,10 @@
   const startButton = document.querySelector("#start-button");
   const screenTitle = document.querySelector("#screen-title");
   const screenCopy = document.querySelector("#screen-copy");
+  const completionSummary = document.querySelector("#completion-summary");
+  const finalScore = document.querySelector("#final-score");
+  const finalSeeds = document.querySelector("#final-seeds");
+  const continueButton = document.querySelector("#continue-button");
   const gameToolbar = document.querySelector("#game-toolbar");
   const tutorialTip = document.querySelector("#tutorial-tip");
   const remainingSeedsCount = document.querySelector("#remaining-seeds-count");
@@ -42,25 +44,55 @@
   const levelCount = document.querySelector("#level-count");
   const timerCount = document.querySelector("#timer-count");
 
-  const platforms = [
-    { x: 64, y: 390, width: 226 },
-    { x: 342, y: 322, width: 198 },
-    { x: 613, y: 390, width: 283 },
-    { x: 204, y: 252, width: 204 },
-    { x: 551, y: 235, width: 199 }
-  ];
-
-  const seedStartPositions = [
-    { x: 122, y: 360, variant: 0 },
-    { x: 244, y: 360, variant: 1 },
-    { x: 389, y: 292, variant: 2 },
-    { x: 489, y: 292, variant: 0 },
-    { x: 666, y: 360, variant: 1 },
-    { x: 838, y: 360, variant: 2 },
-    { x: 251, y: 222, variant: 3 },
-    { x: 361, y: 222, variant: 0 },
-    { x: 601, y: 205, variant: 2 },
-    { x: 702, y: 205, variant: 1 }
+  const levelDefinitions = [
+    {
+      platforms: [
+        { x: 64, y: 390, width: 226 },
+        { x: 342, y: 322, width: 198 },
+        { x: 613, y: 390, width: 283 },
+        { x: 204, y: 252, width: 204 },
+        { x: 551, y: 235, width: 199 }
+      ],
+      seeds: [
+        { x: 122, y: 360, variant: 0 },
+        { x: 244, y: 360, variant: 1 },
+        { x: 389, y: 292, variant: 2 },
+        { x: 489, y: 292, variant: 0 },
+        { x: 666, y: 360, variant: 1 },
+        { x: 838, y: 360, variant: 2 },
+        { x: 251, y: 222, variant: 3 },
+        { x: 361, y: 222, variant: 0 },
+        { x: 601, y: 205, variant: 2 },
+        { x: 702, y: 205, variant: 1 }
+      ],
+      finalPlatformIndex: 2,
+      instruction: TUTORIAL_TIPS[TUTORIAL_TIPS.length - 1],
+      timeLimit: LEVEL_DURATION_SECONDS
+    },
+    {
+      platforms: [
+        { x: 44, y: 410, width: 176 },
+        { x: 272, y: 365, width: 165 },
+        { x: 500, y: 315, width: 160 },
+        { x: 724, y: 270, width: 166 },
+        { x: 472, y: 220, width: 170 }
+      ],
+      seeds: [
+        { x: 88, y: 380, variant: 1 },
+        { x: 172, y: 380, variant: 3 },
+        { x: 305, y: 335, variant: 0 },
+        { x: 400, y: 335, variant: 2 },
+        { x: 532, y: 285, variant: 3 },
+        { x: 626, y: 285, variant: 1 },
+        { x: 755, y: 240, variant: 2 },
+        { x: 856, y: 240, variant: 0 },
+        { x: 512, y: 190, variant: 1 },
+        { x: 610, y: 190, variant: 3 }
+      ],
+      finalPlatformIndex: 4,
+      instruction: "Level 2: collect all 10 seeds, then reach the highest branch.",
+      timeLimit: LEVEL_DURATION_SECONDS
+    }
   ];
 
   const seedPalettes = [
@@ -85,11 +117,17 @@
 
   const keys = new Set();
   const justPressed = new Set();
+  let currentLevel = 1;
+  let unlockedLevel = 1;
+  let activeLevel = levelDefinitions[currentLevel - 1];
+  let platforms = activeLevel.platforms;
+  let seedStartPositions = activeLevel.seeds;
+  let totalSeeds = activeLevel.seeds.length;
   let seeds = [];
   let seedsCollected = 0;
   let score = 0;
   let collectionEffects = [];
-  let timeRemaining = ROUND_DURATION_SECONDS;
+  let timeRemaining = activeLevel.timeLimit;
   let displayedTime = -1;
   let state = "ready";
   let lastFrameTime = 0;
@@ -117,6 +155,10 @@
   }
 
   function resetGame() {
+    activeLevel = levelDefinitions[currentLevel - 1];
+    platforms = activeLevel.platforms;
+    seedStartPositions = activeLevel.seeds;
+    totalSeeds = seedStartPositions.length;
     player.x = PLAYER_START_X;
     player.y = GROUND_Y - player.height;
     player.velocityX = 0;
@@ -132,17 +174,20 @@
     seedsCollected = 0;
     score = 0;
     collectionEffects = [];
-    timeRemaining = ROUND_DURATION_SECONDS;
+    timeRemaining = activeLevel.timeLimit;
     displayedTime = -1;
-    tutorialStep = 0;
+    tutorialStep = currentLevel === 1 ? 0 : TUTORIAL_TIPS.length - 1;
     tutorialStepElapsed = 0;
     tutorialHasMoved = false;
     tutorialHasJumped = false;
     tutorialHasLanded = false;
-    tutorialTip.textContent = TUTORIAL_TIPS[0];
+    tutorialTip.textContent = currentLevel === 1 ? TUTORIAL_TIPS[0] : activeLevel.instruction;
     remainingSeedsCount.textContent = String(seeds.length);
     scoreCount.textContent = "0";
-    levelCount.textContent = String(LEVEL_NUMBER);
+    levelCount.textContent = String(currentLevel);
+    completionSummary.hidden = true;
+    continueButton.hidden = true;
+    startButton.hidden = false;
     updateTimerDisplay();
     keys.clear();
     justPressed.clear();
@@ -152,6 +197,7 @@
     resetGame();
     state = "playing";
     transitionCamera(0.972, 0.55);
+    startButton.textContent = currentLevel === 1 ? "Start Level 1" : "Play Level 2";
     startScreen.hidden = true;
     gameToolbar.hidden = false;
     canvas.focus();
@@ -161,13 +207,42 @@
     state = won ? "won" : "lost";
     transitionCamera(0.965, 0.35);
     gameToolbar.hidden = true;
-    screenTitle.textContent = won ? "Canopy explorer!" : "Time's up!";
-    screenCopy.textContent = won
-      ? `You found every glowing seed and scored ${score} points!`
-      : `You gathered ${seedsCollected} of ${TOTAL_SEEDS} seeds and scored ${score} points.`;
-    startButton.textContent = "Play Again";
+    completionSummary.hidden = !won;
+    continueButton.hidden = !won || currentLevel !== 1;
+    startButton.hidden = won && currentLevel === 1;
+
+    if (won) {
+      if (currentLevel === 1) unlockedLevel = Math.max(unlockedLevel, 2);
+      screenTitle.textContent = `Level ${currentLevel} Complete!`;
+      screenCopy.textContent = currentLevel === 1
+        ? "All seeds collected and the final bough reached. Level 2 is unlocked!"
+        : "All seeds collected and the highest branch reached!";
+      finalScore.textContent = String(score);
+      finalSeeds.textContent = `${seedsCollected} / ${totalSeeds}`;
+      startButton.textContent = currentLevel === 2 ? "Replay Level 2" : "Play Again";
+    } else {
+      screenTitle.textContent = "Time's up!";
+      screenCopy.textContent = `You ran out of time before reaching the final branch. You collected ${seedsCollected} of ${totalSeeds} seeds and scored ${score} points.`;
+      startButton.textContent = "Try Again";
+    }
+
     startScreen.hidden = false;
-    startButton.focus();
+    if (continueButton.hidden) startButton.focus();
+    else continueButton.focus();
+  }
+
+  function continueToNextLevel() {
+    if (unlockedLevel <= currentLevel || unlockedLevel > levelDefinitions.length) return;
+    currentLevel = unlockedLevel;
+    startGame();
+  }
+
+  function isPlayerOnPlatform(platformIndex) {
+    const platform = platforms[platformIndex];
+    return player.onGround &&
+      Math.abs(player.y + player.height - platform.y) < 0.5 &&
+      player.x + player.width > platform.x &&
+      player.x < platform.x + platform.width;
   }
 
   function updateTimerDisplay() {
@@ -322,8 +397,10 @@
           age: 0
         });
         cameraPulse = Math.min(cameraPulse + 0.006, 0.015);
-        if (seedsCollected === TOTAL_SEEDS) finishGame(true);
       }
+    }
+    if (seedsCollected === totalSeeds && isPlayerOnPlatform(activeLevel.finalPlatformIndex)) {
+      finishGame(true);
     }
     updateTutorial(deltaTime);
 
@@ -671,6 +748,23 @@
       context.moveTo(platform.x + 13, platform.y + 5);
       context.quadraticCurveTo(platform.x + platform.width * 0.5, platform.y + 13, platform.x + platform.width - 13, platform.y + 5);
       context.stroke();
+
+      if (index === activeLevel.finalPlatformIndex) {
+        const markerX = platform.x + platform.width / 2;
+        context.strokeStyle = "#f4e49a";
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(markerX, platform.y + 1);
+        context.lineTo(markerX, platform.y - 28);
+        context.stroke();
+        context.fillStyle = "#f4e49a";
+        context.beginPath();
+        context.moveTo(markerX, platform.y - 27);
+        context.lineTo(markerX + 15, platform.y - 22);
+        context.lineTo(markerX, platform.y - 17);
+        context.closePath();
+        context.fill();
+      }
     }
   }
 
@@ -974,6 +1068,7 @@
   });
   window.addEventListener("resize", resizeCanvas);
   startButton.addEventListener("click", startGame);
+  continueButton.addEventListener("click", continueToNextLevel);
 
   resizeCanvas();
   resetGame();

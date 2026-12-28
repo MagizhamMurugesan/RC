@@ -148,6 +148,11 @@ canvas {
   display: none;
 }
 
+.completion-summary[hidden],
+button[hidden] {
+  display: none;
+}
+
 .start-card {
   width: min(100%, 440px);
   padding: clamp(22px, 4vw, 38px);
@@ -169,6 +174,36 @@ canvas {
 .start-card > p:not(.card-kicker) {
   color: #e1e5bf;
   line-height: 1.5;
+}
+
+.completion-summary {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.completion-summary > div {
+  display: grid;
+  gap: 4px;
+  min-width: 120px;
+  padding: 10px 14px;
+  border: 1px solid rgba(239, 238, 189, 0.25);
+  border-radius: 12px;
+  background: rgba(244, 243, 213, 0.07);
+}
+
+.completion-summary span {
+  color: #d4d986;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.completion-summary strong {
+  color: #fff8d8;
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .controls-copy {
@@ -248,6 +283,20 @@ button:focus-visible {
   .start-card > p:not(.card-kicker) {
     margin: 7px 0;
     font-size: 0.85rem;
+  }
+
+  .completion-summary {
+    gap: 7px;
+    margin: 10px 0;
+  }
+
+  .completion-summary > div {
+    min-width: 0;
+    padding: 7px 10px;
+  }
+
+  .completion-summary span {
+    font-size: 0.58rem;
   }
 
   .controls-copy {

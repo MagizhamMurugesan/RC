@@ -47,10 +47,21 @@
         <div class="start-card">
           <p class="card-kicker">Welcome to the wild</p>
           <h2 id="screen-title">Ready to explore?</h2>
-          <p id="screen-copy">Leap through the canopy and gather ten glowing seeds.</p>
+          <p id="screen-copy">Collect all ten glowing seeds and reach the lower-right branch before time runs out.</p>
           <p class="controls-copy">Move: <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>
             <span aria-hidden="true"> · </span> Jump: <kbd>Space</kbd> or <kbd>↑</kbd></p>
+          <div class="completion-summary" id="completion-summary" hidden>
+            <div>
+              <span>Final score</span>
+              <strong id="final-score">0</strong>
+            </div>
+            <div>
+              <span>Seeds collected</span>
+              <strong id="final-seeds">0 / 10</strong>
+            </div>
+          </div>
           <button id="start-button" type="button">Start Game</button>
+          <button id="continue-button" type="button" hidden>Continue to Level 2</button>
         </div>
       </div>
     </section>
