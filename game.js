@@ -33,7 +33,7 @@
   const MAX_PARTICLES = 160;
 
   const canvas = document.querySelector("#game-canvas");
-  const context = canvas.getContext("2d");
+  const context = canvas.getContext("2d", { alpha: false });
   const gameShell = document.querySelector(".game-shell");
   const startScreen = document.querySelector("#start-screen");
   const mainMenuPanel = document.querySelector("#main-menu");
@@ -58,6 +58,8 @@
   const scoreCount = document.querySelector("#score-count");
   const levelCount = document.querySelector("#level-count");
   const timerCount = document.querySelector("#timer-count");
+  const restartGameButton = document.querySelector("#restart-game-button");
+  const touchControls = document.querySelector("#touch-controls");
   const soundToggles = Array.from(document.querySelectorAll(".sound-toggle"));
 
   const levelDefinitions = [
@@ -225,7 +227,9 @@
   };
 
   const keys = new Set();
+  const keyboardKeys = new Set();
   const justPressed = new Set();
+  const activeTouchKeys = new Map();
   let currentLevel = 1;
   let unlockedLevel = 1;
   let activeLevel = levelDefinitions[currentLevel - 1];
@@ -513,6 +517,7 @@
     score = 0;
     collectionEffects = [];
     particles = [];
+    cameraPulse = 0;
     timeRemaining = activeLevel.timeLimit;
     displayedTime = -1;
     tutorialStep = currentLevel === 1 ? 0 : TUTORIAL_TIPS.length - 1;
@@ -529,7 +534,9 @@
     restartButton.hidden = true;
     updateTimerDisplay();
     keys.clear();
+    keyboardKeys.clear();
     justPressed.clear();
+    activeTouchKeys.clear();
   }
 
   function startGame() {
@@ -2079,26 +2086,56 @@
   window.addEventListener("keydown", (event) => {
     const gameControls = ["ArrowLeft", "ArrowRight", "ArrowUp", "Space"];
     const target = event.target;
-    const controlHasFocus = target instanceof Element &&
+    const isTouchControl = target instanceof Element && target.closest(".touch-controls");
+    const controlHasFocus = !isTouchControl && target instanceof Element &&
       target.closest("button, a, input, select, textarea, [contenteditable='true']");
     if (state === "playing" && controlHasFocus && gameControls.includes(event.code)) return;
     if (state === "playing" && gameControls.includes(event.code)) {
       event.preventDefault();
     }
     if (!event.repeat) justPressed.add(event.code);
+    keyboardKeys.add(event.code);
     keys.add(event.code);
   });
 
   window.addEventListener("keyup", (event) => {
-    keys.delete(event.code);
-    justPressed.delete(event.code);
+    keyboardKeys.delete(event.code);
+    if (!Array.from(activeTouchKeys.values()).includes(event.code)) {
+      keys.delete(event.code);
+    }
   });
   window.addEventListener("blur", () => {
     keys.clear();
+    keyboardKeys.clear();
     justPressed.clear();
+    activeTouchKeys.clear();
   });
+  touchControls.addEventListener("pointerdown", (event) => {
+    const button = event.target instanceof Element
+      ? event.target.closest("[data-game-key]")
+      : null;
+    if (!button || state !== "playing") return;
+    event.preventDefault();
+    const key = button.dataset.gameKey;
+    activeTouchKeys.set(event.pointerId, key);
+    keys.add(key);
+    if (key === "Space") justPressed.add(key);
+    button.setPointerCapture(event.pointerId);
+  });
+  const releaseTouchControl = (event) => {
+    const key = activeTouchKeys.get(event.pointerId);
+    if (key === undefined) return;
+    activeTouchKeys.delete(event.pointerId);
+    if (!keyboardKeys.has(key) && !Array.from(activeTouchKeys.values()).includes(key)) {
+      keys.delete(key);
+    }
+  };
+  touchControls.addEventListener("pointerup", releaseTouchControl);
+  touchControls.addEventListener("pointercancel", releaseTouchControl);
+  touchControls.addEventListener("lostpointercapture", releaseTouchControl);
   window.addEventListener("resize", resizeCanvas);
   startButton.addEventListener("click", startGame);
+  restartGameButton.addEventListener("click", startGame);
   instructionsButton.addEventListener("click", showInstructions);
   instructionsStartButton.addEventListener("click", startGame);
   backToMenuButton.addEventListener("click", returnFromInstructions);

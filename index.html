@@ -17,29 +17,32 @@
 
     <div class="game-toolbar" id="game-toolbar" hidden>
       <p class="tutorial-tip" id="tutorial-tip" role="status"></p>
-      <div class="game-hud">
-        <div class="hud-stat" aria-live="polite">
-          <span class="hud-label">Seeds left</span>
-          <span id="remaining-seeds-count">10</span>
+      <div class="hud-actions">
+        <div class="game-hud">
+          <div class="hud-stat" aria-live="polite">
+            <span class="hud-label">Seeds left</span>
+            <span id="remaining-seeds-count">10</span>
+          </div>
+          <div class="hud-stat" aria-live="polite">
+            <span class="hud-label">Score</span>
+            <span id="score-count">0</span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">Level</span>
+            <span id="level-count">1</span>
+          </div>
+          <div class="hud-stat hud-timer" role="timer" aria-label="Time remaining">
+            <span class="hud-label">Time</span>
+            <span id="timer-count">01:30</span>
+          </div>
         </div>
-        <div class="hud-stat" aria-live="polite">
-          <span class="hud-label">Score</span>
-          <span id="score-count">0</span>
-        </div>
-        <div class="hud-stat">
-          <span class="hud-label">Level</span>
-          <span id="level-count">1</span>
-        </div>
-        <div class="hud-stat hud-timer" role="timer" aria-label="Time remaining">
-          <span class="hud-label">Time</span>
-          <span id="timer-count">01:30</span>
-        </div>
+        <button class="toolbar-restart" id="restart-game-button" type="button">Restart</button>
       </div>
     </div>
 
     <section class="game-stage" aria-label="Rainforest Canopy game">
       <canvas id="game-canvas" width="960" height="540" tabindex="0"
-        aria-label="Move the frog with the arrow keys or A and D. Jump with Space or Up. Collect glowing seeds, avoid falling branches, leaves, thorny vines, and shifting logs. Some platforms disappear or move, and slick leaves reduce traction.">
+        aria-label="Move the frog with the arrow keys or A and D.         Jump with Space or Up or use the on-screen controls. Collect glowing seeds, avoid falling branches, leaves, thorny vines, and shifting logs. Some platforms disappear or move, and slick leaves reduce traction.">
         Your browser does not support HTML5 Canvas.
       </canvas>
 
@@ -64,6 +67,7 @@
             <h2 id="instructions-title" tabindex="-1">How to play</h2>
             <ul class="instructions-list">
               <li><strong>Move:</strong> use <kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd>.</li>
+              <li><strong>Touch controls:</strong> use the on-screen arrows and Jump button on touchscreens.</li>
               <li><strong>Jump:</strong> press <kbd>Space</kbd> or <kbd>↑</kbd>; steer while airborne and land on branches.</li>
               <li><strong>Collect:</strong> gather the required glowing seeds, then reach the marked destination before time runs out.</li>
               <li><strong>Watch your step:</strong> falling out of the canopy or running out of time ends the run. Avoid hazards and heed platform warnings.</li>
@@ -100,6 +104,13 @@
         </section>
       </div>
     </section>
+    <div class="touch-controls" id="touch-controls" role="group" aria-label="Touch controls">
+      <div class="touch-direction-group">
+        <button class="touch-control" type="button" data-game-key="ArrowLeft" aria-label="Move left">←</button>
+        <button class="touch-control" type="button" data-game-key="ArrowRight" aria-label="Move right">→</button>
+      </div>
+      <button class="touch-control touch-jump" type="button" data-game-key="Space" aria-label="Jump">Jump ↑</button>
+    </div>
     <div class="footer-bar">
       <p class="footer-note">Take a deep breath. The canopy is yours to explore.</p>
       <button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true"
