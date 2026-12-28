@@ -93,6 +93,7 @@
         }
       ],
       finalPlatformIndex: 2,
+      requiredSeeds: 10,
       instruction: TUTORIAL_TIPS[TUTORIAL_TIPS.length - 1],
       timeLimit: LEVEL_DURATION_SECONDS
     },
@@ -185,7 +186,8 @@
         }
       ],
       finalPlatformIndex: 5,
-      instruction: "Blinking leaf branches vanish; gold arrows mark moving branches, and aqua shine marks slick surfaces. Watch the vine, falling leaves, and shifting log as you route between seeds.",
+      requiredSeeds: 6,
+      instruction: "Objective: collect 6 of 10 seeds, then reach the highest bough. Watch the blink, arrow, and hazard warnings as you plan your jumps.",
       timeLimit: LEVEL_DURATION_SECONDS
     }
   ];
@@ -219,6 +221,7 @@
   let platformClock = 0;
   let seedStartPositions = activeLevel.seeds;
   let totalSeeds = activeLevel.seeds.length;
+  let requiredSeeds = activeLevel.requiredSeeds;
   let seeds = [];
   let hazards = [];
   let hazardClock = 0;
@@ -267,6 +270,7 @@
     platformClock = 0;
     seedStartPositions = activeLevel.seeds;
     totalSeeds = seedStartPositions.length;
+    requiredSeeds = activeLevel.requiredSeeds;
     player.x = PLAYER_START_X;
     player.y = GROUND_Y - player.height;
     player.velocityX = 0;
@@ -342,13 +346,13 @@
       screenTitle.textContent = `Level ${currentLevel} Complete!`;
       screenCopy.textContent = currentLevel === 1
         ? "All seeds collected and the final bough reached. Level 2 is unlocked!"
-        : "All seeds collected and the highest branch reached!";
+        : `${seedsCollected} seeds collected (${requiredSeeds} required) and the highest branch reached!`;
       finalScore.textContent = String(score);
       finalSeeds.textContent = `${seedsCollected} / ${totalSeeds}`;
       startButton.textContent = currentLevel === 2 ? "Replay Level 2" : "Play Again";
     } else {
       screenTitle.textContent = "Time's up!";
-      screenCopy.textContent = `You ran out of time before reaching the final branch. You collected ${seedsCollected} of ${totalSeeds} seeds and scored ${score} points.`;
+      screenCopy.textContent = `Time ran out before the objective was complete. You collected ${seedsCollected} of ${totalSeeds} seeds; ${requiredSeeds} are required. Score: ${score}.`;
       startButton.textContent = "Try Again";
     }
 
@@ -743,7 +747,7 @@
         cameraPulse = Math.min(cameraPulse + 0.006, 0.015);
       }
     }
-    if (seedsCollected === totalSeeds && isPlayerOnPlatform(activeLevel.finalPlatformIndex)) {
+    if (seedsCollected >= requiredSeeds && isPlayerOnPlatform(activeLevel.finalPlatformIndex)) {
       finishGame(true);
     }
     updateTutorial(deltaTime);
