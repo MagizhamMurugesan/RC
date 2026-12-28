@@ -99,10 +99,24 @@
     {
       platforms: [
         { x: 44, y: 410, width: 132 },
-        { x: 236, y: 334, width: 104 },
+        {
+          x: 236,
+          y: 334,
+          width: 104,
+          disappears: {
+            cycleDuration: 6.2,
+            warningDuration: 1,
+            hiddenDuration: 1.1
+          }
+        },
         { x: 402, y: 262, width: 94, slippery: true },
         { x: 570, y: 328, width: 118 },
-        { x: 738, y: 246, width: 108 },
+        {
+          x: 738,
+          y: 246,
+          width: 108,
+          motion: { range: 18, speed: 0.7, phase: 0 }
+        },
         { x: 500, y: 180, width: 94 }
       ],
       seeds: [
@@ -171,7 +185,7 @@
         }
       ],
       finalPlatformIndex: 5,
-      instruction: "Level 2: follow seeds across narrow gaps. Watch the vine's swing, leaf-drop markers, and the log's shift warning before jumping or landing.",
+      instruction: "Blinking leaf branches vanish; gold arrows mark moving branches, and aqua shine marks slick surfaces. Watch the vine, falling leaves, and shifting log as you route between seeds.",
       timeLimit: LEVEL_DURATION_SECONDS
     }
   ];
@@ -202,6 +216,7 @@
   let unlockedLevel = 1;
   let activeLevel = levelDefinitions[currentLevel - 1];
   let platforms = activeLevel.platforms;
+  let platformClock = 0;
   let seedStartPositions = activeLevel.seeds;
   let totalSeeds = activeLevel.seeds.length;
   let seeds = [];
@@ -242,7 +257,14 @@
 
   function resetGame() {
     activeLevel = levelDefinitions[currentLevel - 1];
-    platforms = activeLevel.platforms;
+    platforms = activeLevel.platforms.map((platform) => ({
+      ...platform,
+      baseX: platform.x,
+      baseY: platform.y,
+      state: "stable",
+      visibilityProgress: 0
+    }));
+    platformClock = 0;
     seedStartPositions = activeLevel.seeds;
     totalSeeds = seedStartPositions.length;
     player.x = PLAYER_START_X;
@@ -343,7 +365,8 @@
 
   function isPlayerOnPlatform(platformIndex) {
     const platform = platforms[platformIndex];
-    return player.onGround &&
+    return platform.state !== "hidden" &&
+      player.onGround &&
       Math.abs(player.y + player.height - platform.y) < 0.5 &&
       player.x + player.width > platform.x &&
       player.x < platform.x + platform.width;
@@ -351,6 +374,7 @@
 
   function isPlayerOnSlipperyPlatform() {
     return platforms.some((platform) =>
+      platform.state !== "hidden" &&
       platform.slippery &&
       Math.abs(player.y + player.height - platform.y) < 0.5 &&
       player.x + player.width > platform.x &&
@@ -417,6 +441,57 @@
         hazard.currentX = hazard.type === "fallingLeaf"
           ? hazard.x + hazard.drift
           : hazard.x;
+      }
+    }
+  }
+
+  function updatePlatforms(deltaTime) {
+    platformClock += deltaTime;
+    const supportedPlatform = player.onGround
+      ? platforms.find((platform) =>
+        platform.state !== "hidden" &&
+        Math.abs(player.y + player.height - platform.y) < 0.5 &&
+        player.x + player.width > platform.x &&
+        player.x < platform.x + platform.width
+      )
+      : null;
+
+    for (const platform of platforms) {
+      const previousX = platform.x;
+      const previousY = platform.y;
+      if (platform.motion) {
+        platform.x = platform.baseX +
+          Math.sin(platformClock * platform.motion.speed + platform.motion.phase) * platform.motion.range;
+      }
+
+      if (platform.disappears) {
+        const cycleTime = (platformClock + (platform.disappears.phaseOffset || 0)) %
+          platform.disappears.cycleDuration;
+        const hiddenStart = platform.disappears.cycleDuration - platform.disappears.hiddenDuration;
+        const warningStart = hiddenStart - platform.disappears.warningDuration;
+        if (cycleTime < warningStart) {
+          platform.state = "stable";
+          platform.visibilityProgress = 0;
+        } else if (cycleTime < hiddenStart) {
+          platform.state = "warning";
+          platform.visibilityProgress = (cycleTime - warningStart) / platform.disappears.warningDuration;
+        } else {
+          platform.state = "hidden";
+          platform.visibilityProgress = 1 -
+            (cycleTime - hiddenStart) / platform.disappears.hiddenDuration;
+        }
+      } else {
+        platform.state = "stable";
+      }
+
+      if (supportedPlatform === platform) {
+        if (platform.state === "hidden") {
+          player.onGround = false;
+          player.velocityY = Math.max(0, player.velocityY);
+        } else {
+          player.x += platform.x - previousX;
+          player.y += platform.y - previousY;
+        }
       }
     }
   }
@@ -549,6 +624,7 @@
     hazardClock += deltaTime;
     hazardInvulnerability = Math.max(0, hazardInvulnerability - deltaTime);
     updateHazards();
+    updatePlatforms(deltaTime);
 
     const previousY = player.y;
     const moveLeft = keys.has("ArrowLeft") || keys.has("KeyA");
@@ -609,6 +685,7 @@
       }
 
       for (const platform of platforms) {
+        if (platform.state === "hidden") continue;
         const crossedPlatform = previousBottom <= platform.y && currentBottom >= platform.y;
         const overlapsPlatform = player.x + player.width > platform.x &&
           player.x < platform.x + platform.width;
@@ -1167,10 +1244,60 @@
     }
   }
 
+  function drawMovingPlatformIndicator(platform, time) {
+    const centerY = platform.y - 13;
+    const trackStart = platform.baseX + platform.width / 2 - platform.motion.range;
+    const trackEnd = platform.baseX + platform.width / 2 + platform.motion.range;
+    const currentCenter = platform.x + platform.width / 2;
+    context.save();
+    context.globalAlpha = 0.68 + Math.sin(time * 0.004) * 0.12;
+    context.strokeStyle = "#f4e49a";
+    context.fillStyle = "#f4e49a";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(trackStart + 5, centerY);
+    context.lineTo(trackEnd - 5, centerY);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(trackStart + 6, centerY - 4);
+    context.lineTo(trackStart, centerY);
+    context.lineTo(trackStart + 6, centerY + 4);
+    context.moveTo(trackEnd - 6, centerY - 4);
+    context.lineTo(trackEnd, centerY);
+    context.lineTo(trackEnd - 6, centerY + 4);
+    context.fill();
+    context.beginPath();
+    context.arc(currentCenter, centerY, 3.5, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
   function drawPlatforms(time) {
     for (let index = 0; index < platforms.length; index += 1) {
       const platform = platforms[index];
       const leafColor = index % 2 ? "#6f9a54" : "#82a75b";
+
+      if (platform.state === "hidden") {
+        const outlineY = platform.y + 2;
+        const progress = 1 - platform.visibilityProgress;
+        context.save();
+        context.strokeStyle = "rgba(245, 222, 151, 0.58)";
+        context.lineWidth = 2;
+        context.setLineDash([6, 5]);
+        context.strokeRect(platform.x + 4, outlineY, platform.width - 8, 11);
+        context.setLineDash([]);
+        context.fillStyle = "rgba(20, 55, 45, 0.75)";
+        context.fillRect(platform.x + 8, platform.y + 16, platform.width - 16, 4);
+        context.fillStyle = "#e5c96e";
+        context.fillRect(platform.x + 8, platform.y + 16, (platform.width - 16) * progress, 4);
+        context.fillStyle = "#f2e7b2";
+        context.font = "bold 10px Trebuchet MS, sans-serif";
+        context.textAlign = "center";
+        context.fillText("RETURNING", platform.x + platform.width / 2, platform.y + 34);
+        context.restore();
+        drawHazardWarningIcon(platform.x + platform.width / 2, platform.y - 4, time);
+        continue;
+      }
 
       drawBroadLeaf(platform.x + 14, platform.y + 10, 50, 19, -0.48, leafColor);
       drawBroadLeaf(platform.x + platform.width - 14, platform.y + 10, 50, 19, Math.PI + 0.48, "#547f49");
@@ -1215,6 +1342,10 @@
       context.quadraticCurveTo(platform.x + platform.width * 0.5, platform.y + 13, platform.x + platform.width - 13, platform.y + 5);
       context.stroke();
 
+      if (platform.disappears) {
+        drawBroadLeaf(platform.x + 12, platform.y + 6, platform.width - 24, 15, 0, "#8bb85c");
+      }
+
       if (platform.slippery) {
         context.save();
         context.strokeStyle = "rgba(206, 255, 237, 0.72)";
@@ -1228,6 +1359,19 @@
         context.restore();
         drawHazardWarningIcon(platform.x + platform.width / 2, platform.y - 7, time);
       }
+
+      if (platform.disappears && platform.state === "warning") {
+        context.save();
+        context.globalAlpha = 0.55 + Math.sin(time * 0.014) * 0.3;
+        context.strokeStyle = "#ffd276";
+        context.lineWidth = 2;
+        context.setLineDash([5, 4]);
+        context.strokeRect(platform.x - 4, platform.y - 3, platform.width + 8, 17);
+        context.restore();
+        drawHazardWarningIcon(platform.x + platform.width / 2, platform.y - 6, time);
+      }
+
+      if (platform.motion) drawMovingPlatformIndicator(platform, time);
 
       if (index === activeLevel.finalPlatformIndex) {
         const markerX = platform.x + platform.width * 0.62;
