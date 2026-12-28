@@ -98,32 +98,33 @@
     },
     {
       platforms: [
-        { x: 44, y: 410, width: 176 },
-        { x: 272, y: 365, width: 165 },
-        { x: 500, y: 315, width: 160 },
-        { x: 724, y: 270, width: 166, slippery: true },
-        { x: 472, y: 220, width: 170 }
+        { x: 44, y: 410, width: 132 },
+        { x: 236, y: 334, width: 104 },
+        { x: 402, y: 262, width: 94, slippery: true },
+        { x: 570, y: 328, width: 96 },
+        { x: 738, y: 246, width: 108 },
+        { x: 500, y: 180, width: 94 }
       ],
       seeds: [
-        { x: 88, y: 380, variant: 1 },
-        { x: 172, y: 380, variant: 3 },
-        { x: 305, y: 335, variant: 0 },
-        { x: 400, y: 335, variant: 2 },
-        { x: 532, y: 285, variant: 3 },
-        { x: 626, y: 285, variant: 1 },
-        { x: 755, y: 240, variant: 2 },
-        { x: 856, y: 240, variant: 0 },
-        { x: 512, y: 190, variant: 1 },
-        { x: 610, y: 190, variant: 3 }
+        { x: 92, y: 380, variant: 1 },
+        { x: 254, y: 304, variant: 3 },
+        { x: 320, y: 304, variant: 0 },
+        { x: 420, y: 232, variant: 2 },
+        { x: 478, y: 232, variant: 1 },
+        { x: 535, y: 250, variant: 3 },
+        { x: 584, y: 298, variant: 0 },
+        { x: 692, y: 215, variant: 2 },
+        { x: 804, y: 216, variant: 1 },
+        { x: 520, y: 150, variant: 3 }
       ],
       hazards: [
         {
           type: "fallingBranch",
-          x: 566,
-          width: 72,
+          x: 615,
+          width: 54,
           height: 14,
           startY: 62,
-          impactY: 301,
+          impactY: 314,
           warningDuration: 1.35,
           fallDuration: 0.72,
           restDuration: 0.45,
@@ -131,16 +132,16 @@
         },
         {
           type: "thornVine",
-          baseX: 708,
-          y: 92,
-          length: 168,
-          swing: 66,
+          baseX: 778,
+          y: 80,
+          length: 155,
+          swing: 58,
           speed: 0.72,
           phase: 1.1
         }
       ],
-      finalPlatformIndex: 4,
-      instruction: "Level 2: collect all 10 seeds, reach the highest branch, and watch for falling branches, thorny vines, and slick leaves.",
+      finalPlatformIndex: 5,
+      instruction: "Level 2: follow the seed trail across narrow branches and gaps, then leap back left to the highest bough. Watch for hazards.",
       timeLimit: LEVEL_DURATION_SECONDS
     }
   ];
